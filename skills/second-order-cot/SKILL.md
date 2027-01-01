@@ -25,7 +25,7 @@ description: "多视角取舍、前提被推翻后的归因或自评偏差。用
 
 ## 1 在双域架构中的边界
 
-以 AWM（Algebraic World Model）为唯一核心理论。方法见[双域协同 2.0 · AWM 使用提示词](https://github.com/op15066212/dual-domain-agent/blob/2f7c0b55388d3f28824cb6c013a6e54e9a12f494/PROMPT.md)。多视角评审按需使用，可替换。用下列反例检查评审方法本身，不按模板塑造模型的解题过程。
+以 AWM（Algebraic World Model）为唯一核心理论。方法见[双域协同 2.0 · AWM 使用提示词](https://github.com/op15066212/dual-domain-agent/blob/3d5def4e7419ffce93b8442d2627de9ff2180a73/PROMPT.md)。多视角评审按需使用，可替换。用下列反例检查评审方法本身，不按模板塑造模型的解题过程。
 
 - 默认只交付结论、关键依据和局限。仅在明确要求完整评审表时使用第 3 节的编号格式。
 - 观察者位置：标明证据来自哪一版本、哪些范围没看到；模型推断不能代替用户反馈。

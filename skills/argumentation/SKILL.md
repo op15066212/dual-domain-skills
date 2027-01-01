@@ -9,7 +9,7 @@ description: "反驳关系可列成图时，计算 grounded、stable、preferred
 
 愿望机制适用：技能只提供专业方法，不替换原要求、批准边界或独立总验收。以当前用户的授权和宿主安全规则为准。
 
-按[双域协同 2.0](https://github.com/op15066212/dual-domain-agent/blob/2f7c0b55388d3f28824cb6c013a6e54e9a12f494/PROMPT.md)核验。先预测撤去一条反驳边会改变哪些结论，再从原话核实边的方向和依据，重算后用未参与建图的例子复查。两项互相反驳时，grounded 未决，不能把任一 preferred 解当成授权。
+按[双域协同 2.0](https://github.com/op15066212/dual-domain-agent/blob/3d5def4e7419ffce93b8442d2627de9ff2180a73/PROMPT.md)核验。先预测撤去一条反驳边会改变哪些结论，再从原话核实边的方向和依据，重算后用未参与建图的例子复查。两项互相反驳时，grounded 未决，不能把任一 preferred 解当成授权。
 
 两图都接受甲时也要保留反驳边。例如第一图只有甲反驳乙，第二图甲乙互不反驳。同加乙反驳甲后，按 grounded 语义，第一图甲乙未决，第二图接受乙、拒绝甲。
 

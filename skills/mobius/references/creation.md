@@ -92,7 +92,7 @@ ifDelivered 是预测的换手人、阶段、余额和下一步，不发消息�
 
 ## 用双域协同 2.0 交接
 
-以 AWM 为唯一核心理论。[双域协同 2.0](https://github.com/op15066212/dual-domain-agent/blob/2f7c0b55388d3f28824cb6c013a6e54e9a12f494/PROMPT.md) 是可检验、可替换的工作方法。
+以 AWM 为唯一核心理论。[双域协同 2.0](https://github.com/op15066212/dual-domain-agent/blob/3d5def4e7419ffce93b8442d2627de9ff2180a73/PROMPT.md) 是可检验、可替换的工作方法。
 
 交接时，在可说域写清愿望、条件和能推翻判断的证据。在显形域交出可打开的作品、实测记录或失败样本。接收方可以先看作品，再反问原意。探索和交付两项职责都贯穿两域。
 
