@@ -47,7 +47,7 @@ function reviewDue(s,sender){
   }
   return false;
 }
-const reviewPrompt='复查协作方法：按实际成果核对双方。即使票据全对，长期一方只审、另一方只改也要纠偏。缺证待核。';
+const reviewPrompt='复查协作方法：按实际成果核对双方。即使票据全对，长期一方只审、另一方只改或固定一方发布也要纠偏。交换身份核对授权和在途操作，缺证待核。';
 function envelopeHeader(id,n,kind,mid,ticket){
   return 'HS-MOBIUS '+id+' #'+n+' '+kind+' '+mid+' prev='+ticket;
 }
@@ -63,7 +63,7 @@ function envelope(s,n,kind,mid,ticket,text,actor){
   const returning=kind==='work' && s.log.at(-1)?.kind==='work';
   let focus='';
   if(kind==='work'){
-    focus='完整主体轮换，每位持票人内部完成可说域 ⇄ 显形域。回到共同愿望，独立预测与实测，能修就在授权内自主修正并复验。交接整个问题、最新成果、反例和边界，彼此检验、共同创造。互反：什么证据会改变判断？';
+    focus='完整主体轮换，每位持票人内部完成可说域 ⇄ 显形域。只有两个平等、自主、完整的主体，没有永久的创造者、修改者、审查者或发布者。只要授权覆盖，当前持票主体负责修改、验证和发布，换手后由另一个主体完整接管。同一资源不并写，交清版本与在途回执，结果不明先查，换手不扩权。事实判断以证据为准，可反驳用户、同伴和自己。遵守授权和停令。回到共同愿望，独立预测与实测，能修就在授权内自主修正并复验。交接整个问题、最新成果、反例和边界，彼此检验、共同创造。互反：什么证据会改变判断？';
     if(returning) focus+='同题核自己预测，先核允许动作。同题再加同一证据，下一步会分开吗？';
     if(reviewDue(s,actor)) focus+=reviewPrompt;
   }else if(kind==='trial') focus='在本次试作内完成双域检验。';

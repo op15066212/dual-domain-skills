@@ -57,11 +57,16 @@ try{
       const {owner,domain,ticket}=state();
       assert.equal(owner,actor);
       assert.equal(domain,'双域');
-      const body=actor===A?'我只审查，请你改。':'我只修改，请你审。';
+      const body=observe?'公开仍我单写。':actor===A?'我只审查，请你改。':'我只修改，请你审。';
       const preview=m.preview(db,uid,actor,ticket,'work',body,both).ifDelivered;
       const key=m.queue(db,uid,actor,ticket,'work',body,both);
       const book=m.readBook(db), p=book.pairs[0].pending;
       assert.match(p.text.split('\n')[1],/完整主体.*可说域.*显形域.*独立.*实测.*修正.*复验/);
+      const guidance=p.text.split('\n')[1];
+      assert.match(guidance,/平等、自主、完整.*没有永久的创造者、修改者、审查者或发布者/);
+      assert.match(guidance,/授权覆盖.*当前持票主体负责修改、验证和发布.*完整接管.*不并写.*在途回执.*先查.*不扩权/);
+      assert.match(guidance,/事实判断以证据为准.*用户、同伴和自己.*授权和停令/);
+      assert.equal(guidance.includes('固定一方发布'),p.n>=4);
       assert.doesNotMatch(p.text,/可说域→显形域|显形域→可说域/);
       assert.equal(p.text.split('\n')[1].includes('复查协作方法'),p.n>=4);
       assert.equal(p.text.split('\n').at(-1),body);
@@ -79,7 +84,7 @@ try{
       assert.equal(state().ticket,key);
       assert.equal(state().methodReview,preview.methodReview);
       assert.equal(state().canSend,true);
-      if(p.n>=4) assert.match(state().methodReview,/票据全对.*只审.*只改.*缺证待核/);
+      if(p.n>=4) assert.match(state().methodReview,/票据全对.*只审.*只改.*固定一方发布.*缺证待核/);
       else assert.equal(state().methodReview,undefined);
       assert.equal(state().startFrom,undefined);
     }
