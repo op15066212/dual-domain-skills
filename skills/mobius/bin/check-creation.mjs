@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {spawn,spawnSync} from 'node:child_process';
 import http from 'node:http';
@@ -44,9 +44,48 @@ try{
   set();assert.equal(status().state,'非法');assert.throws(()=>m.seal(file,id,probe));
   set(B);assert.equal(status().state,'非法');
   set(A);assert.equal(m.report(file,id,()=>null).state,'非法');
-  assert.equal(status().domain,'可说域');
-  assert.equal(m.preview(file,id,A,id,'work','正文',probe).ifDelivered.domain,'显形域');
-  assert.equal(status().domain,'可说域');
+  assert.equal(status().domain,'双域');
+  assert.equal(status().startFrom,'可说域');
+  // Exercise both owners with the same task. Old envelopes stay byte-for-byte recoverable.
+  for(const observe of [false,true]){
+    const db=path.join(tmp,'dual-'+observe+'.json');
+    const both=id=>({runtime:'running',epoch:id});
+    const uid=m.begin(db,A,B,both,0,false,observe);
+    const state=()=>m.report(db,uid,both);
+    assert.equal(state().startFrom,observe?'显形域':'可说域');
+    for(const actor of [A,B,A,B,A,B]){
+      const {owner,domain,ticket}=state();
+      assert.equal(owner,actor);
+      assert.equal(domain,'双域');
+      const body=actor===A?'我只审查，请你改。':'我只修改，请你审。';
+      const preview=m.preview(db,uid,actor,ticket,'work',body,both).ifDelivered;
+      const key=m.queue(db,uid,actor,ticket,'work',body,both);
+      const book=m.readBook(db), p=book.pairs[0].pending;
+      assert.match(p.text.split('\n')[1],/完整主体.*可说域.*显形域.*独立.*实测.*修正.*复验/);
+      assert.doesNotMatch(p.text,/可说域→显形域|显形域→可说域/);
+      assert.equal(p.text.split('\n')[1].includes('复查协作方法'),p.n>=4);
+      assert.equal(p.text.split('\n').at(-1),body);
+      if(ticket===uid){
+        p.text=p.text.replace('\n'+p.text.split('\n')[1]+'\n','\n可说域→显形域 【工作交接，不退出】\n');
+        p.digest=createHash('sha256').update(p.text).digest('hex');
+        fs.writeFileSync(db,JSON.stringify(book));
+      }
+      assert.equal(state().canSend,false);
+      assert.equal(state().domain,'双域');
+      assert.equal(state().startFrom,undefined);
+      assert.equal(m.pending(db,uid,key).text,p.text);
+      const claimed=m.claim(db,uid,key,actor,both);
+      m.received(db,uid,key,claimed.digest);
+      assert.equal(state().ticket,key);
+      assert.equal(state().methodReview,preview.methodReview);
+      assert.equal(state().canSend,true);
+      if(p.n>=4) assert.match(state().methodReview,/票据全对.*只审.*只改.*缺证待核/);
+      else assert.equal(state().methodReview,undefined);
+      assert.equal(state().startFrom,undefined);
+    }
+  }
+  assert.equal(m.preview(file,id,A,id,'work','正文',probe).ifDelivered.domain,'双域');
+  assert.equal(status().domain,'双域');
   assert.throws(()=>m.replay({...m.readBook(file).pairs[0],observeFirst:'false'}));
   {
     const a=randomUUID(),b=randomUUID(),c=randomUUID(),d=randomUUID();
@@ -81,8 +120,8 @@ try{
     assert.equal(m.readBook(path2).pairs[1].log.length,0);
   }
   const first=say(A);
-  assert.equal(status().domain,'显形域');
-  assert.match(m.pending(file,id,first).text,/可说域→显形域[^\n]*实测[^\n]*\n正文$/);assert.throws(()=>say(A));
+  assert.equal(status().domain,'双域');
+  assert.match(m.pending(file,id,first).text,/【工作交接[^\n]*实测[^\n]*\n正文$/);assert.throws(()=>say(A));
   assert.deepEqual([status().owner,status().peer,status().turn,status().ticket,status().canSend],
     [B,A,2,first,false]);
   assert.deepEqual(status().next,[]);
@@ -103,12 +142,12 @@ try{
   set(A);assert.throws(()=>say(A));
   set(B);assert.equal(status().owner,B);assert.equal(status().peer,A);
   assert.throws(()=>say(B,'work',id));
-  assert.equal(status().domain,'显形域');
+  assert.equal(status().domain,'双域');
   const waiting=say(B);
-  assert.equal(status().domain,'可说域');
+  assert.equal(status().domain,'双域');
   assert.ok(m.pending(file,id,waiting).text.includes('同题核自己预测'));
   assert.ok(m.pending(file,id,waiting).text.includes('先核允许动作。同题再加同一证据'));
-  assert.match(m.pending(file,id,waiting).text,/显形域→可说域[^\n]*预测[^\n]*\n正文$/);
+  assert.match(m.pending(file,id,waiting).text,/【工作交接[^\n]*预测[^\n]*\n正文$/);
   assert.throws(()=>m.forceRotate(file,id,C,waiting,probe));
   set(A,B);assert.throws(()=>m.forceRotate(file,id,A,waiting,probe));
   const lost=m.forceRotate(file,id,B,waiting,probe);
@@ -135,7 +174,7 @@ try{
   assert.notEqual(fresh,lost);
   assert.throws(()=>m.pending(file,id,lost));
   assert.ok(m.pending(file,id,fresh).text.includes(fresh));
-  assert.equal(status().domain,'可说域');
+  assert.equal(status().domain,'双域');
   const again=m.rearm(file,id,B,fresh,probe);
   assert.notEqual(again,fresh);
   set();
@@ -310,7 +349,8 @@ try{
   const created=await call(A,['create',B,'--observe-first','--require-plan','--trials','1']);
   assert.equal(created.rc,0,created.err);
   const cid=created.v.id;
-  assert.equal(created.v.domain,'显形域');
+  assert.equal(created.v.domain,'双域');
+  assert.equal(created.v.startFrom,'显形域');
   assert.equal(created.v.state,'开');
   assert.equal(created.v.requirePlan,true);
   assert.deepEqual(created.v.next,['plan','propose','stop']);
@@ -340,22 +380,18 @@ try{
     assert.equal(dry.v.ifDelivered.owner,next);
     assert.equal(dry.v.ifDelivered.ticket,undefined);
     assert.deepEqual(fs.readFileSync(db),before);assert.equal(events.length,n);
-    assert.equal(dry.v.ifDelivered.domain,n%2?'显形域':'可说域');
+    assert.equal(dry.v.ifDelivered.domain,'双域');
     const pass=kind==='work' && n===2;
     const params=pass?['force-rotate',cid,ticket]:cmd;
     const results=await Promise.all([call(who,params,'交换'),call(who,params,'重复')]);
-    const direction=n%2?'可说域→显形域':'显形域→可说域';
-    assert.ok(bodies[n]?.split('\n')[1].startsWith(direction),JSON.stringify(results));
-    if(kind==='work' && n===3){
-      assert.ok(bodies[n].includes('同题换例实测'));
-      assert.ok(bodies[n].includes('先核允许动作。同题再加同一证据'));
-    }
     const hint=bodies[n].split('\n')[1];
+    assert.ok(hint,JSON.stringify(results));
     if(kind==='work'){
-      assert.ok(hint.includes(direction.endsWith('显形域')
-        ?'互反：换哪项观察会改变决定？'
-        :'互反：据原件反推，同报异判就补区别或留未知。'));
-    }else assert.doesNotMatch(hint,/互反|先核允许动作|同题再加/);
+      assert.match(hint,/完整主体.*可说域.*显形域.*独立.*实测.*修正.*复验/);
+      assert.ok(hint.includes('互反'));
+      if(n===3)assert.ok(hint.includes('先核允许动作。同题再加同一证据'));
+    }else if(kind==='trial')assert.match(hint,/试作.*双域/);
+    else assert.doesNotMatch(hint,/完整主体|双域|互反|预测|实测/);
     if(exitKind(kind))assert.doesNotMatch(bodies[n],/实测|预测/);
     if(!pass)assert.ok(['交换','重复'].includes(bodies[n].split('\n').at(-1)));
     if(n===4){

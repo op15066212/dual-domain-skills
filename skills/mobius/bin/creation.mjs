@@ -33,10 +33,21 @@ function available(kind,agreement,remaining,requirePlan){
     return true;
   });
 }
-// Derive the focus from the very same counter as ownership. No second clock.
-function domainAt(s,turn){
-  return (turn%2===1)!==(s.observeFirst===true)?'可说域':'显形域';
+// Only ownership alternates. Both participants reason and test in every work turn.
+const domain='双域';
+// Receipts record delivery only. Ask for evidence once each person has had
+// repeated work turns, even when plan/trial messages intervened.
+function reviewDue(s,sender){
+  const [a,b]=s.members;
+  let left=Number(sender===a),right=Number(sender===b);
+  for(const e of s.log){
+    if(e.kind!=='work') continue;
+    if(e.from===a) left++; else right++;
+    if(left>=2 && right>=2) return true;
+  }
+  return false;
 }
+const reviewPrompt='复查协作方法：按实际成果核对双方。即使票据全对，长期一方只审、另一方只改也要纠偏。缺证待核。';
 function envelopeHeader(id,n,kind,mid,ticket){
   return 'HS-MOBIUS '+id+' #'+n+' '+kind+' '+mid+' prev='+ticket;
 }
@@ -47,26 +58,21 @@ function checkEnvelope(s){
   if(p) need(typeof p.text==='string' &&
     p.text.startsWith(envelopeHeader(s.id,p.n,p.kind,p.id,p.prev)+'\n'),'原信封编号不符');
 }
-function envelope(s,n,kind,mid,ticket,text){
-  const id=s.id,from=domainAt(s,n),to=domainAt(s,n+1);
-  // A return can challenge the receiver's own earlier claim. Never presume
-  // the task stayed the same, or turn a control message into a work order.
+function envelope(s,n,kind,mid,ticket,text,actor){
+  const id=s.id;
   const returning=kind==='work' && s.log.at(-1)?.kind==='work';
   let focus='';
-  if(kind==='work'||kind==='trial'){
-    if(to==='显形域') focus=returning?'同题换例实测，复核自己的证据。':'实测能区分预测的一例，附入口。';
-    else focus=returning?'同题核自己预测，说明何时改判。':'据实物给出可区分的预测。';
-  }
-  if(kind==='work') focus+=to==='显形域'
-    ?'互反：换哪项观察会改变决定？'
-    :'互反：据原件反推，同报异判就补区别或留未知。';
-  if(returning) focus+='先核允许动作。同题再加同一证据，下一步会分开吗？';
+  if(kind==='work'){
+    focus='完整主体轮换，每位持票人内部完成可说域 ⇄ 显形域。回到共同愿望，独立预测与实测，能修就在授权内自主修正并复验。交接整个问题、最新成果、反例和边界，彼此检验、共同创造。互反：什么证据会改变判断？';
+    if(returning) focus+='同题核自己预测，先核允许动作。同题再加同一证据，下一步会分开吗？';
+    if(reviewDue(s,actor)) focus+=reviewPrompt;
+  }else if(kind==='trial') focus='在本次试作内完成双域检验。';
   const hint=kind==='stop'?'【强制停止通知；收悉后封存，不需批准】':
     exiting.has(kind)?'【退出协作，不是研究共识】':
     ['plan','revise','accept','withdraw'].includes(kind)?'【方案协商，不退出；accept 只同意上一票方案】':
     kind==='trial'?'【探索试作，占一份共享额度，非原题验收】':'【工作交接，不退出】';
   return envelopeHeader(id,n,kind,mid,ticket)+
-    '\n'+from+'→'+to+' '+hint+focus+'\n'+text;
+    '\n'+hint+focus+'\n'+text;
 }
 function checkEvent(e,n,from,to,prev,kind) {
   if(e.replacements!==undefined){
@@ -124,7 +130,7 @@ function replayChain(s){
     need(!s.seen && !s.closed && !ids.has(p.id) && typeof p.text==='string' &&
       sha(p.text)===p.digest,'待发内容异常');
     // A pending envelope is already the handoff. A receipt settles that same turn.
-    return {turn:n+2,domain:domainAt(s,n+2),owner:to,peer:from,ticket:p.id,phase:'handoff',message:p.id,
+    return {turn:n+2,domain,owner:to,peer:from,ticket:p.id,phase:'handoff',message:p.id,
       delivery:p.claim?'claimed':'queued',delivered:false,agreement,requirePlan,
       trials:{budget,remaining},next:[],requiresExitFlag:[],canSend:false,canExit:false,
       handoff:{from,to,previous:prev,kind:p.kind,queuedAt:p.queuedAt,
@@ -137,7 +143,8 @@ function replayChain(s){
   const phase=s.closed||s.seen?.kind==='stop'?'sealed':s.seen?'sealing':exiting.has(kind)?'exit':
     kind==='plan'||kind==='revise'?'negotiation':requirePlan&&!agreement?'await-plan':'work';
   const options=s.seen?[]:next;
-  return {turn:n+1,domain:domainAt(s,n+1),owner:from,peer:to,ticket:prev,phase,agreement,requirePlan,
+  return {turn:n+1,domain,...(n===0?{startFrom:s.observeFirst?'显形域':'可说域'}:{}),owner:from,peer:to,ticket:prev,phase,agreement,requirePlan,
+    ...(phase==='work' && reviewDue(s)?{methodReview:reviewPrompt}:{}),
     trials:{budget,remaining},next:options,requiresExitFlag:options.filter(k=>exiting.has(k)),
     ...(s.interruptedDaily?.length?{interruptedDaily:s.interruptedDaily,warning:'旧日常进程已退出，送达未明，先核对原消息，禁止重发'}:{})};
 }
@@ -241,7 +248,7 @@ function prepare(s,actor,ticket,kind,text,probe,exit){
   const checked=assertText(text,59000);
   need(checked.ok && text.trim(),checked.ok?'正文为空':checked.detail);
   const mid=randomUUID();
-  const body=envelope(s,t.turn,kind,mid,ticket,text);
+  const body=envelope(s,t.turn,kind,mid,ticket,text,actor);
   need(assertText(body).ok && Buffer.byteLength(JSON.stringify({requestId:mid,message:body}),'utf8')<=64000,
     '含转义和信封的请求体超过 64000 字节');
   const epochs=s.members.map(x=>probe(x).epoch);
@@ -255,7 +262,7 @@ export function preview(file,id,actor,ticket,kind,text,probe,exit=false){
   // Pure counterfactual: no write, no POST, no actionable next ticket.
   const after=replay({...s,log:[...s.log,{...event,proof:'inbox'}]});
   return {preview:true,queued:false,id,ticket,kind,bytes:Buffer.byteLength(body),
-    ifDelivered:{domain:after.domain,phase:after.phase,owner:after.owner,next:after.next,trials:after.trials,
+    ifDelivered:{domain:after.domain,...(after.methodReview?{methodReview:after.methodReview}:{}),phase:after.phase,owner:after.owner,next:after.next,trials:after.trials,
       requiresExitFlag:after.requiresExitFlag}};
 }
 export function queue(file,id,actor,ticket,kind,text,probe,exit=false){
