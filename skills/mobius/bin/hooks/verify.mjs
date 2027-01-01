@@ -1,0 +1,86 @@
+// verify —— 判「正文到了没有」。只陈述事实，不推断原因。
+// 五种修过又退回的形状（check-verify.mjs 的 15 条样本逐条钉住）：
+//   ① 探针带换行 ② 探针带箭头这类符号 ③ 乱码污染探针 ④ total 有滞后 ⑤ 窗口截断是常态
+// 只接受发送之后的 user 正文。ASCII 前缀只用来定位乱码，不能单独证明送达。
+// 等不到就报 not-seen，detail 只列观测到的量（窗口完整 / 验不了 / 真的没到）。
+// 返回的 code 只有三个：ok / mojibake / not-seen —— 改这个集合要同批改 SKILL.md。
+import fs from "node:fs";
+
+export const id = "verify";
+export const when = "after-goal";
+
+const FFFD = /\uFFFD/g;
+const norm = s => String(s).replace(/\r?\n/g, ' ').trim();
+const fffdIn = (s) => (String(s).match(FFFD) || []).length;
+
+/** 探针的 ASCII 前缀：渲染会改写中文标点，但双字节字符改不动 ASCII 段。 */
+function asciiMark(s) {
+  const m = String(s).match(/^[\x20-\x7e]{4,}/);
+  return m ? m[0].trim() : "";
+}
+
+function locate(messages, ctx) {
+  const full = norm(ctx.text);
+  const marker = asciiMark(ctx.text);
+  let dirty = false;
+  for (const msg of messages) {
+    if (msg.role !== 'user' || !Number.isFinite(ctx.sentAt)) continue;
+    const at = typeof msg.timestamp === 'number' ? msg.timestamp : Date.parse(msg.timestamp);
+    if (!Number.isFinite(at) || at < ctx.sentAt) continue;
+    const text = norm(msg.text ?? '');
+    if (text === full && full) return {found:true,kind:'exact',bad:fffdIn(text)};
+    if (marker && text.startsWith(marker) && fffdIn(text)) dirty=true;
+  }
+  return {found:dirty,bad:dirty?1:0};
+}
+function diskBlocks(sessionPath, text) {
+  if (!sessionPath || !fs.existsSync(sessionPath)) return null;
+  try {
+    const blocks=[];
+    for (const line of fs.readFileSync(sessionPath,'utf8').split('\n')) {
+      if (!line) continue;
+      let row;
+      try { row=JSON.parse(line); } catch { continue; }
+      const m=row.message;
+      if (m?.role !== 'user') continue;
+      const body=Array.isArray(m.content) ? m.content.filter(c=>c.type==='text').map(c=>c.text).join('') : m.content;
+      blocks.push({role:m.role,timestamp:m.timestamp??row.timestamp,text:body});
+    }
+    return blocks;
+  } catch { return null; }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function run(ctx) {
+  const deadline = Date.now() + (ctx.waitMs ?? 20000);
+  let obs = { total: null, truncated: null, msgs: 0 };
+
+  while (true) {
+    const r = await ctx.client.api(`/api/sessions/${ctx.target}/messages`);
+    const body = r.json || {};
+    const msgs = body.messages || [];
+    obs = { total: body.total ?? null, truncated: body.truncated ?? null, msgs: msgs.length };
+
+    const hit = locate(msgs, ctx);
+    if (hit.found) {
+      if (hit.bad > 0) return { ok: false, code: "mojibake", detail: `命中那条消息里有 ${hit.bad} 个 U+FFFD（其余消息不在判据内）` };
+      return {ok:true,code:'ok',detail:'发送后的 user 正文匹配'};
+    }
+    if (Date.now() >= deadline) break;
+    await sleep(300);
+  }
+
+  if (obs.truncated !== true) {
+    return { ok: false, code: "not-seen", detail: `窗口完整（${obs.msgs} 条）里没有这段正文；total=${obs.total ?? "未给"}` };
+  }
+  const blocks = diskBlocks(ctx.sessionPath, ctx.text);
+  if (blocks === null) {
+    return { ok: false, code: "not-seen", detail: `窗口截断（total=${obs.total ?? "未给"}，窗口 ${obs.msgs} 条），且拿不到 jsonl，验不了` };
+  }
+  const hit = locate(blocks, ctx);
+  if (hit.found) {
+    if (hit.bad > 0) return { ok: false, code: "mojibake", detail: `jsonl 命中那条里有 ${hit.bad} 个 U+FFFD` };
+    return { ok: true, code: "ok", detail: "窗口截断，改查对端 jsonl：正文在里面" };
+  }
+  return { ok: false, code: "not-seen", detail: `窗口截断且 jsonl 里也没有这段正文：可能真的没到（total=${obs.total ?? "未给"}）` };
+}

@@ -1,0 +1,3 @@
+.lake/
+
+# Lean 构建产物：lake build 可再生，且含本机绝对路径（check-portability 会红）

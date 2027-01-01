@@ -1,0 +1,5 @@
+{
+  "name": "mobius-local-relay",
+  "private": true,
+  "dependencies": { "xstate": "5.33.5" }
+}

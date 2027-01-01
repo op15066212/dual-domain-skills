@@ -1,0 +1,69 @@
+// loop.mjs —— 莫比乌斯缺的三件：判据是一行退出码、seam 是双树交点、终止是不动点。
+// 压缩口径：三件放在一个文件里，因为它们共同构成「一轮」这个类型；拆开就要传三层参数。
+import crypto from "node:crypto";
+import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+
+// ── 判据：argv 数组，禁 shell 拼接（设计稿原话：falsifier 传给 runSandboxed，零 LLM）
+export function parseArgv(spec) {
+  if (Array.isArray(spec)) return spec.length ? { ok: true, argv: spec } : { ok: false, why: "空数组" };
+  const t = String(spec ?? "").trim();
+  if (!t) return { ok: false, why: "没给判据命令" };
+  if (!t.startsWith("[")) return { ok: false, why: "判据必须写成 JSON 数组，禁止 shell 字符串（如 [\"node\",\"check.mjs\"]）" };
+  let v;
+  try { v = JSON.parse(t); } catch { return { ok: false, why: "JSON 解析失败" }; }
+  if (!Array.isArray(v) || !v.length) return { ok: false, why: "不是非空数组" };
+  if (!v.every((x) => typeof x === "string")) return { ok: false, why: "数组里有非字符串" };
+  if (v.some((x) => /[;&|><`$]/.test(x))) return { ok: false, why: "argv 里含 shell 元字符：拒绝执行" };
+  return { ok: true, argv: v };
+}
+
+/** 跑一次判据。三值：green(rc=0) / red(rc≠0) / inconclusive(跑不起来或超时)。 */
+export function runFalsifier(spec, { cwd, timeoutMs = 120000 } = {}) {
+  const p = parseArgv(spec);
+  if (!p.ok) return { kind: "inconclusive", rc: null, tail: "", why: p.why };
+  const r = spawnSync(p.argv[0], p.argv.slice(1), { cwd, timeout: timeoutMs, encoding: "utf8", shell: false });
+  const tail = ((r.stdout || "") + (r.stderr || "")).trim().slice(-400);
+  if (r.error) return { kind: "inconclusive", rc: null, tail, why: String(r.error.code || r.error.message) };
+  if (r.signal) return { kind: "inconclusive", rc: null, tail, why: "signal " + r.signal };
+  if (r.status === 0) return { kind: "green", rc: 0, tail, why: "" };
+  return { kind: "red", rc: r.status, tail, why: "" };
+}
+
+// ── 世界树的指纹：HEAD + 改动清单。不是 diff 文本，因为它会随无关改动抖动。
+export function worldHash(commit, status) {
+  const head = commit?.hash || "";
+  const g = status?.groups || {};
+  const paths = ["merge", "index", "workingTree"].flatMap((k) => (g[k] || []).map((x) => k + ":" + (x.path || x)));
+  return { head, hash: crypto.createHash("sha256").update(head + "\n" + paths.sort().join("\n")).digest("hex").slice(0, 16) };
+}
+
+// ── seam：一条记录同时钉住思路侧与世界侧。缺一条腿就不许写。
+export function makeSeam({ turn, who, messageId, head, worldHash: wh, verdict }) {
+  if (!messageId) throw new Error("seam 缺思路侧（messageId）：回到哪个会话位置无从谈起");
+  if (!head) throw new Error("seam 缺世界侧（commit）：世界变成了什么样无从谈起");
+  if (!["green", "red", "inconclusive"].includes(verdict?.kind)) throw new Error("seam 的 verdict 不是三值之一：" + JSON.stringify(verdict?.kind));
+  return { turn, who, messageId, commitSha: head, worldHash: wh, verdict: { kind: verdict.kind, rc: verdict.rc, tail: verdict.tail }, at: new Date().toISOString() };
+}
+
+export function appendSeam(file, seam) {
+  fs.appendFileSync(file, JSON.stringify(seam) + "\n", "utf8");
+  return seam;
+}
+
+export function readSeams(file) {
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+}
+
+// ── 不动点：连续 rounds 条都是 green 且世界指纹不变（θ 走满两圈即停）。
+export function isFixpoint(seams, rounds = 2) {
+  if (seams.length < rounds) return { fixed: false, why: `只有 ${seams.length} 条，至少要 ${rounds}` };
+  const last = seams.slice(-rounds);
+  const greens = last.every((s) => s.verdict?.kind === "green");
+  const same = new Set(last.map((s) => s.worldHash)).size === 1;
+  if (!greens && !same) return { fixed: false, why: "判据未全绿，且世界在变" };
+  if (!greens) return { fixed: false, why: "世界稳定但判据没全绿：改就完事，不是不动点" };
+  if (!same) return { fixed: false, why: "判据全绿但世界还在变：还没收敛" };
+  return { fixed: true, why: `连续 ${rounds} 条 green 且世界指纹未变（${last[0].worldHash}）` };
+}

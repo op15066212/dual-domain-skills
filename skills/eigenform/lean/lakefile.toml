@@ -1,0 +1,6 @@
+name = "eigenform"
+version = "0.2.0"
+defaultTargets = ["Eigenform"]
+
+[[lean_lib]]
+name = "Eigenform"

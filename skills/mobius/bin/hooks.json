@@ -1,0 +1,36 @@
+{
+  "version": 3,
+  "note": "发送流程只按本表执行；每一格都是一个脚本。新增钩子必须同批加一条 check，gate 用 glob 发现。",
+  "hooks": [
+    {
+      "id": "preflight",
+      "when": "before-send",
+      "script": "./hooks/preflight.mjs",
+      "enabled": true
+    },
+    {
+      "id": "send",
+      "when": "before-send",
+      "script": "./hooks/send.mjs",
+      "enabled": true
+    },
+    {
+      "id": "goal",
+      "when": "after-accept",
+      "script": "./hooks/goal.mjs",
+      "enabled": true
+    },
+    {
+      "id": "verify",
+      "when": "after-goal",
+      "script": "./hooks/verify.mjs",
+      "enabled": true
+    },
+    {
+      "id": "goalstate",
+      "when": "after-goal",
+      "script": "./hooks/goalstate.mjs",
+      "enabled": true
+    }
+  ]
+}
