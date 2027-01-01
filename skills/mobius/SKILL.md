@@ -110,7 +110,7 @@ node gate.mjs                                           # 期望 rc=0，全部 c
 | M7 | 正文先落盘再发，发的是盘上那串 | `send` 钩子读回比对，不一致即红 | 对端 `/messages` 的替换符计数 → 0 | 把中文塞进命令行参数：经终端代码页变成 U+FFFD |
 | M8 | 身份唯一判据是 `PIDECK_SESSION_ID` | `node mobius.mjs doctor` → `selfVia:"PIDECK_SESSION_ID"` | 为空时按 `sessionPath` 匹配 `runtimes[]` | 用标题或 `updatedAt` 认会话：首条消息后标题会被改写 |
 | M9 | seam 两条腿同时在场，且由 `turn.mjs` 真写盘 | `node check-loop.mjs` → rc=0（seam 6 样本，缺腿必抛） | 实跑 `loop --run` 后 `cat seam.jsonl`：每行都有 `messageId` 与 `commitSha` | 只记 commit：回到哪个会话位置无从谈起。**旧版 check-seam 判的结构没有生产者，等于恒绿**，已删 |
-| M12 | 终止是不动点，不是轮数用完 | `node check-loop.mjs` → rc=0（不动点 4 样本 + 1 条反向） | 实跑：两轮 `green` 且 worldHash 相同 → `fixed:true` 提前停 | 判据 `rc=4` 时 worldHash 相同也不许停（实测两轮都 `fixed:false`） |
+| M12 | 终止是不动点，不是轮数用完 | `node check-loop.mjs` → rc=0（不动点 4 样本 + 1 条反向） | 每个改动按组及路径读取 Git diff 原文和新文，缺失时不判收敛。两轮 `green` 且完整 worldHash 相同 → `fixed:true` 提前停 | 判据 `rc=4` 时 worldHash 相同也不许停（实测两轮都 `fixed:false`） |
 | M13 | 判据是一行退出码，argv 数组，禁 shell | `runFalsifier('["node","-e","process.exit(3)"]')` → `{kind:"red",rc:3}` | 同一命令 rc=0 → `green`；二进制不存在 → `inconclusive` | 传 `"node check.mjs"` 这种 shell 字符串：被 `parseArgv` 拒；argv 含 `;&` 也拒 |
 | M10 | 送达要求发送后对端出现 user 身份的对应全文 | `node check-verify.mjs` | 窗口或 jsonl 中核对身份、时间和正文 | 拒绝同前缀异版本、旧消息和助手复述 |
 | M11 | 目标状态不控制派送 | `node check-goalstate.mjs` 只验旧记录解析 | 发送不依赖该解析器 | 无法读取目标也不能代为恢复 |
@@ -146,7 +146,7 @@ node gate.mjs                                           # 期望 rc=0，全部 c
 | `ctx.expectTitle` | mobius.mjs（`--expect-title`） | preflight | 给了就必须命中标题，否则 `title-mismatch` |
 | `ctx.self` | preflight | 后续 | 自己的会话身份 |
 | `ctx.sessionPath` | preflight（从 runtimes） | verify | 仅在收件窗口截断时核对正文 |
-| `ctx.waitMs` | mobius.mjs | verify | 日常默认 20000 毫秒，创造派送 30000 毫秒 |
+| `ctx.waitMs` | mobius.mjs | verify | 日常和 loop 用 ordinary=20000ms，创造派送用 creation=1000ms。短轮询后由原票恢复核查，避免阻塞换手。超时不触发重发。 |
 | `ctx.goalFrame` | goal | goalstate / 输出 | 固定 `{sent:false,reason:"body-only"}`；两个旧钩子名保留作单发断言 |
 | `ctx.client.api(path)` | mobius.mjs | 全部 | 唯一 HTTP 出口，返回 status 与 json |
 
@@ -163,7 +163,7 @@ node mobius.mjs send --target <id> --text-file <path> [--expect-title <子串>] 
 | 参数 | 为什么必须有 | 踩过的形态 |
 | --- | --- | --- |
 | `--text-file` | 正文含非 ASCII 必须走文件 | 中文塞进命令行参数会经终端代码页变成 U+FFFD；preflight 拦下并给出原文「正文第 0 字符起不是 ASCII」 |
-| `--wait` | 默认 60 秒可能不够；对端在跑长任务时正文已入队但窗口数十秒读不到 | 20 秒时必假红，现已把默认改到 60 秒 |
+| `--wait` | 日常与 loop 的验证等待毫秒数，默认见 ctx.waitMs | 截断时只查目标 JSONL，按请求编号与全文核对。缺编号时还须满足发送时间。 |
 
 ## 6 verify 的判定：只报事实，不推断原因
 

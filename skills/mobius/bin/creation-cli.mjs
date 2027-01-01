@@ -1,3 +1,4 @@
+import {WAIT_MS} from './hooks/verify.mjs';
 import {health,note,watch} from './delivery-watch.mjs';
 import fs from 'node:fs';
 import {spawn} from 'node:child_process';
@@ -30,7 +31,7 @@ export async function dispatch(file,id,mid,send,sample=live){
     if(check.actor!==actor) throw Error('身份已变化');
     claim(file,id,mid,actor,check.peer);
   };
-  const out=await send({text:p.text,target:p.to,waitMs:1000,textSource:'file'},
+  const out=await send({text:p.text,target:p.to,waitMs:WAIT_MS.creation,textSource:'file'},
     {withGoal:false,onPost,mid});
   if(out.ctx.accepted!==true || !out.trace.some(x=>x.hook==='verify' && x.code==='ok'))
     throw Error('缺送达回执');

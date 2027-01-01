@@ -1,3 +1,4 @@
+import {locate, diskBlocks} from './hooks/verify.mjs';
 // Three public states. Everything else is evidence, never a second source of ownership.
 import {randomUUID,createHash} from 'node:crypto';
 import {mkdirSync,readFileSync} from 'node:fs';
@@ -341,9 +342,14 @@ export async function reconcile(file,id,mid,api){
   const p=pending(file,id,mid);
   need(p.claim,'未曾认领');
   const res=await api('/api/sessions/'+p.to+'/messages');
-  need(res.status===200 && res.json?.messages?.some(m=>m.role==='user' &&
-    (typeof m.timestamp==='number'?m.timestamp:Date.parse(m.timestamp))>=p.claim &&
-    typeof m.text==='string' && m.text.replaceAll('\r\n','\n').trim()===p.text.replaceAll('\r\n','\n').trim()),
-    '收件窗口没有相同编号及正文，保持冻结，禁止重发');
+  const ctx={text:p.text,requestId:mid,sentAt:p.claim,strict:true};
+  need(res.status===200 && Array.isArray(res.json?.messages),'收件窗口不可用，禁止重发');
+  let hit=locate(res.json.messages,ctx);
+  if (!hit.found && res.json.truncated===true) {
+    const r=await api('/api/sessions/runtimes');
+    const targets=r.status===200 && r.json?.runtimes?.filter(x=>x.sessionId===p.to);
+    if (targets?.length===1) hit=locate(diskBlocks(targets[0].sessionPath)??[],ctx);
+  }
+  need(hit.kind==='exact' && !hit.bad,'收件窗口没有相同编号及正文，保持冻结，禁止重发');
   return received(file,id,mid,p.digest);
 }

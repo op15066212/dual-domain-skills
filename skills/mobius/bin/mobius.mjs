@@ -2,6 +2,7 @@
 // mobius.mjs —— 唯一入口。发送没有第二条路：所有消息都过钩子链。
 // 判据：node bin/mobius.mjs doctor  rc=0；send 的输出里 trace 含 preflight/send/goal/verify。
 // 反例：绕过入口将丢失收件核对、单帧限制与轮换保护。
+import {WAIT_MS} from "./hooks/verify.mjs";
 import { setTimeout as delay } from 'node:timers/promises';
 import fs from "node:fs";
 import path from "node:path";
@@ -117,7 +118,7 @@ try {
     const { text, textSource: source } = readBody(a);
     const { ctx, trace } = await send({
       target: String(a.target), text, textSource: source,
-      waitMs: a.wait ? Number(a.wait) : 20000,
+      waitMs: a.wait ? Number(a.wait) : WAIT_MS.ordinary,
       expectTitle: a["expect-title"] ? String(a["expect-title"]) : null,
     });
     // 先等回执写完；即使 stdout 是异步管道，也不让强制退出截断 JSON。
@@ -156,7 +157,7 @@ try {
         falsifier: a.falsifier,
         cwd: a.cwd,
         timeoutMs: a["falsifier-timeout"] ? Number(a["falsifier-timeout"]) : undefined,
-        waitMs: a.wait ? Number(a.wait) : 20000,
+        waitMs: a.wait ? Number(a.wait) : WAIT_MS.ordinary,
       } });
       done.push({ t: step.t, who: step.who, verdict: out.seam.verdict.kind, worldHash: out.seam.worldHash, fixed: out.fixpoint.fixed });
       if (out.fixpoint.fixed) { done.at(-1).why = out.fixpoint.why; break; }

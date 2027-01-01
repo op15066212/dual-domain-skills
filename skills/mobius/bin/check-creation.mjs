@@ -153,7 +153,18 @@ try{
   for(const api of [inbox('user','错误'),inbox('assistant',p.text),inbox('user',p.text,p.claim-1)])
     await assert.rejects(m.reconcile(file,id,again,api));
   assert.equal(status().state,'非法');
-  await m.reconcile(file,id,again,inbox('user',p.text));
+  const logPath=path.join(tmp,'truncated.jsonl');
+  const fallback=async route=>({status:200,json:route.endsWith('/runtimes')
+    ? {runtimes:[{sessionId:p.to,sessionPath:logPath}]} : {messages:[],truncated:true}});
+  const writeInbox=(text,requestId,timestamp)=>fs.writeFileSync(logPath,JSON.stringify({
+    message:{role:'user',content:[{type:'text',text}],timestamp,meta:{requestId}}
+  })+'\n');
+  writeInbox(p.text,mid(),p.claim+1);
+  await assert.rejects(m.reconcile(file,id,again,fallback));
+  writeInbox(p.text+' changed',again,p.claim+1);
+  await assert.rejects(m.reconcile(file,id,again,fallback));
+  writeInbox(p.text,again,p.claim-500);
+  await m.reconcile(file,id,again,fallback);
   assert.equal(status().owner,A);
   function move(x,k){
     set(x);const mid=say(x,k);set();

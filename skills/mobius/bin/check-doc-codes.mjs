@@ -131,6 +131,12 @@ const m = main();
 if (m.ok) console.log("  OK   " + m.why);
 else console.error("  RED  " + m.why);
 
+const {WAIT_MS} = await import("./hooks/verify.mjs");
+const contract = fs.readFileSync(DOC,"utf8");
+for (const [kind,ms] of Object.entries(WAIT_MS)) {
+  if (!contract.includes(kind+"="+ms+"ms")) throw Error("wait default mismatch: "+kind);
+}
+if (/withGoal\s*:\s*true/.test(fs.readFileSync(path.join(HERE,"turn.mjs"),"utf8"))) throw Error("loop must not change goals");
 let sampleBad = 0;
 if (quick) {
   console.log("  note --quick：跳过 8 条样本，只跑了主逻辑（gate 不这样调用）");

@@ -6,11 +6,12 @@
 // 返回的 code 只有三个：ok / mojibake / not-seen —— 改这个集合要同批改 SKILL.md。
 import fs from "node:fs";
 
+export const WAIT_MS = Object.freeze({ordinary:20000, creation:1000});
 export const id = "verify";
 export const when = "after-goal";
 
 const FFFD = /\uFFFD/g;
-const norm = s => String(s).replace(/\r?\n/g, ' ').trim();
+const norm = (s, strict) => String(s).replace(/\r?\n/g, strict ? '\n' : ' ').trim();
 const fffdIn = (s) => (String(s).match(FFFD) || []).length;
 
 /** 探针的 ASCII 前缀：渲染会改写中文标点，但双字节字符改不动 ASCII 段。 */
@@ -19,21 +20,24 @@ function asciiMark(s) {
   return m ? m[0].trim() : "";
 }
 
-function locate(messages, ctx) {
-  const full = norm(ctx.text);
+export function locate(messages, ctx) {
+  const full = norm(ctx.text,ctx.strict);
   const marker = asciiMark(ctx.text);
   let dirty = false;
   for (const msg of messages) {
     if (msg.role !== 'user' || !Number.isFinite(ctx.sentAt)) continue;
     const at = typeof msg.timestamp === 'number' ? msg.timestamp : Date.parse(msg.timestamp);
-    if (!Number.isFinite(at) || at < ctx.sentAt) continue;
-    const text = norm(msg.text ?? '');
+    const requestId = msg.requestId ?? msg.meta?.requestId;
+    if (requestId && ctx.requestId) {
+      if (requestId !== ctx.requestId) continue;
+    } else if (!Number.isFinite(at) || at < ctx.sentAt) continue;
+    const text = norm(msg.text ?? '',ctx.strict);
     if (text === full && full) return {found:true,kind:'exact',bad:fffdIn(text)};
     if (marker && text.startsWith(marker) && fffdIn(text)) dirty=true;
   }
   return {found:dirty,bad:dirty?1:0};
 }
-function diskBlocks(sessionPath, text) {
+export function diskBlocks(sessionPath) {
   if (!sessionPath || !fs.existsSync(sessionPath)) return null;
   try {
     const blocks=[];
@@ -44,7 +48,7 @@ function diskBlocks(sessionPath, text) {
       const m=row.message;
       if (m?.role !== 'user') continue;
       const body=Array.isArray(m.content) ? m.content.filter(c=>c.type==='text').map(c=>c.text).join('') : m.content;
-      blocks.push({role:m.role,timestamp:m.timestamp??row.timestamp,text:body});
+      blocks.push({requestId:m.requestId??m.meta?.requestId??row.requestId,role:m.role,timestamp:m.timestamp??row.timestamp,text:body});
     }
     return blocks;
   } catch { return null; }
@@ -52,7 +56,7 @@ function diskBlocks(sessionPath, text) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function run(ctx) {
-  const deadline = Date.now() + (ctx.waitMs ?? 20000);
+  const deadline = Date.now() + (ctx.waitMs ?? WAIT_MS.ordinary);
   let obs = { total: null, truncated: null, msgs: 0 };
 
   while (true) {
@@ -73,7 +77,7 @@ export async function run(ctx) {
   if (obs.truncated !== true) {
     return { ok: false, code: "not-seen", detail: `窗口完整（${obs.msgs} 条）里没有这段正文；total=${obs.total ?? "未给"}` };
   }
-  const blocks = diskBlocks(ctx.sessionPath, ctx.text);
+  const blocks = diskBlocks(ctx.sessionPath);
   if (blocks === null) {
     return { ok: false, code: "not-seen", detail: `窗口截断（total=${obs.total ?? "未给"}，窗口 ${obs.msgs} 条），且拿不到 jsonl，验不了` };
   }
