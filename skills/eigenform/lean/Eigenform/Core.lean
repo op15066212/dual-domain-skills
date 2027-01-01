@@ -14,6 +14,7 @@ inductive Verdict where
   | oscillating
   | divergent
   | outOfDomain
+  | undetermined
   | instructionOnly
   deriving Repr, DecidableEq
 
@@ -52,12 +53,12 @@ theorem church_curry_shadow {α : Type} (F : α → α) (G : α) (h : G = F G) :
 def Converges (d : Nat → Nat) : Prop := ∃ N, ∀ n, N ≤ n → d n = 0
 
 /-- 轨迹分类（有限窗口；无限量词不可判定，故用 N 点判据）。
-`divergent` = 连续两轮上升（卡 §3 判据）；`oscillating` 是剩余类
-（未归零且非连续上升），不是「已判定交替」。 -/
+只认四点交替，其他非增长的非零窗口保留未决。 -/
 def classify (d : Nat → Nat) (N : Nat) : Verdict :=
   if d N = 0 then Verdict.convergent
   else if d (N + 1) > d N ∧ d (N + 2) > d (N + 1) then Verdict.divergent
-  else Verdict.oscillating
+  else if d N ≠ d (N+1) ∧ d N = d (N+2) ∧ d (N+1) = d (N+3) then Verdict.oscillating
+  else Verdict.undetermined
 
 /-- 分类与判据一致：convergent 当且仅当缺陷为零。 -/
 theorem classify_convergent_iff (d : Nat → Nat) (N : Nat) :
@@ -67,7 +68,7 @@ theorem classify_convergent_iff (d : Nat → Nat) (N : Nat) :
   · have hne : classify d N ≠ Verdict.convergent := by
       unfold classify
       simp only [h, ite_false]
-      split <;> simp
+      split <;> simp <;> split <;> simp
     constructor
     · intro hc; exact absurd hc hne
     · intro h0; exact absurd h0 h

@@ -1,7 +1,8 @@
+import { pathToFileURL } from "node:url";
 // eigenform.mjs —— 形式卡的参考实现（可执行）：按 §3 的 decide 思路跑 §5 的可数值化用例
 const EPS = 1e-10, EXPLODE = 1e6, N = 60;
 
-function orbit(F, x0, n = N) {
+export function orbit(F, x0, n = N) {
   const seq = [x0];
   for (let i = 0; i < n; i++) {
     const next = F(seq[seq.length - 1]);
@@ -11,23 +12,19 @@ function orbit(F, x0, n = N) {
   return seq;
 }
 
-function classify(seq) {
+export function classify(seq) {
+  if (seq.some(v => !Number.isFinite(v) || Math.abs(v) > EXPLODE)) return "out-of-domain";
   const tail = seq.slice(-12);
-  if (tail.some((v) => !Number.isFinite(v) || Math.abs(v) > EXPLODE)) return "out-of-domain";
-  const last = seq.at(-1), prev = seq.at(-2);
-  // 有限精度下只把稳定的数值定点标为收敛，持续微小漂移保持未决。
-  if (tail.length < 12) return 'undetermined';
-  if (tail.every(v => v === last)) return 'convergent';
-  if (tail.slice(1).every((v, i) => Math.abs(v - tail[i]) < EPS)) return 'undetermined';
-  for (let p = 1; p <= 4; p++) {
-    let periodic = true;
-    for (let i = 0; i < 8; i++) {
-      if (Math.abs(seq[seq.length - 1 - i] - seq[seq.length - 1 - i - p]) > 1e-9) { periodic = false; break; }
-    }
-    if (periodic && Math.abs(seq[seq.length - 1] - seq[seq.length - 2]) > 1e-9) return "oscillating";
+  if (tail.length < 12) return "undetermined";
+  if (tail.every(x => x === tail[0])) return "convergent";
+  for (let p = 2; p <= 4; p++) {
+    const cycle = tail.slice(-p);
+    if (Math.max(...cycle) - Math.min(...cycle) > 1e-9 &&
+        tail.slice(p).every((v,i) => Math.abs(v-tail[i]) <= EPS)) return "oscillating";
   }
-  // §1 的 Verdict 五值封闭，没有 unknown：有界、非周期、非收敛的轨道一律按 divergent 计
-  return "divergent";
+  const growth = tail.slice(1).map((v,i) => Math.abs(v) - Math.abs(tail[i]));
+  if (growth[0] > 1e-9 && growth.every(x => Math.abs(x-growth[0]) <= EPS)) return "divergent";
+  return "undetermined";
 }
 
 // 采样判据：只对连续且单调穿零的 g 可靠；切触零点、零点落在采样点之间都会漏，
@@ -54,6 +51,7 @@ const cases = [
   { id: 14, name: "§8 冯·诺依曼后继 S(x)=x∪{x}（|V n|=n）", F: (s) => [...s, s.length], x0: [], enc: (s) => s.length, want: "divergent" },
 ];
 
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 let pass = 0, fail = 0;
 for (const c of cases) {
   let got;
@@ -69,13 +67,14 @@ const xFinal = orbit(CONT, 1, 80).pop();
 const jOk = Math.abs(xFinal - J) < 1e-12;
 console.log((jOk ? "PASS " : "FAIL ") + "J 数值 = " + xFinal.toFixed(12) + " (1+√2 = " + J.toFixed(12) + ")");
 jOk ? pass++ : fail++;
-// \u00a711 D(exp t) = exp t\uff1aD \u964d\u4e00\u9636\u540e\u4e0e\u539f\u7ea7\u6570\u4e4b\u5dee = \u672b\u9879 a[N] \u2192 0
+// §11 D(exp t) = exp t：D 降一阶后与原级数之差 = 末项 a[N] → 0
 const fact = (n) => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
 const expN = (t, N) => { let s = 0; for (let n = 0; n <= N; n++) s += t ** n / fact(n); return s; };
 const dExp = (t, N) => Math.abs(expN(t, N - 1) - expN(t, N));   // D(exp_N) = exp_{N-1}
 const shrink = dExp(1, 10) > dExp(1, 15) && dExp(1, 15) > 0;
 const eOk = Math.abs(expN(1, 20) - Math.E) < 1e-15;
-console.log((shrink && eOk ? "PASS " : "FAIL ") + "\u00a711 D(exp_N)\u2212exp_N = \u672b\u9879 \u2192 0 (N=10:" + dExp(1, 10).toExponential(2) + " \u2192 N=15:" + dExp(1, 15).toExponential(2) + ")");
+console.log((shrink && eOk ? "PASS " : "FAIL ") + "§11 D(exp_N)−exp_N = 末项 → 0 (N=10:" + dExp(1, 10).toExponential(2) + " → N=15:" + dExp(1, 15).toExponential(2) + ")");
 shrink && eOk ? pass++ : fail++;
 console.log("RESULT pass=" + pass + " fail=" + fail);
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
+}

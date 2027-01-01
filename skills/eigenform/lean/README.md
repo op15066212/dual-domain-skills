@@ -10,7 +10,7 @@
 | --- | --- |
 | `Eigenform` | 聚合：import 下列各模块（模块数现算，`ls Eigenform/*.lean \| wc -l`） |
 | `Eigenform.Core` | `Verdict` / `iterate` / `iterate_stable` / `iterate_tail_stable` / `church_curry_shadow` / `Converges` / `classify` / `classify_convergent_iff` / `classify_not_both` / `classify_of_converges` |
-| `Eigenform.Run` | 卡 §4 的 run 循环：`Step` / `runSteps` / `rollback_runSteps`（回滚不变式需「快照幂等 + 与 apply 交换」） |
+| `Eigenform.Run` | 卡 §4 的 run 循环：`Step` / `runSteps` / `rollback_runSteps`（Step σ ρ 分开保存原快照和新状态，仅要求 restore (snapshot x) = x） |
 | `Eigenform.Diagonal` | §15 Lawvere 对角线：`lawvere_fixed_point` / `diagonal_not_in_image` / `no_surjective_prop` / `no_surjective_bool`，纯类型论、零公理 |
 | `Eigenform.Observer` | `Observer` / `VisibleFixed` / `Iter`；`fixed_implies_visible` / `visible_not_true`（可见稳定 ≠ 真稳定）/ `two_observers_disagree` / `iterate_fixed` / `visible_stable_under_iterate` |
 | `Eigenform.Examples` | 可执行断言的条数现算（`grep -c '^example' Eigenform/Examples.lean`），本文件不写死；分组口径见 `REFERENCE.md` |

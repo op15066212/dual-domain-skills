@@ -1,4 +1,14 @@
 #!/usr/bin/env node
+import { orbit, classify } from "./eigenform.mjs";
+import assert from "node:assert/strict";
+for (const phase of [0,1,2]) {
+  const seq = Array.from({length:60+phase}, (_,i)=>[0,1,1][i%3]);
+  assert.equal(classify(seq), "oscillating");
+}
+for (const trajectory of [orbit(x=>x*0.7,1), orbit(x=>x+1e-12,0), orbit(x=>(x+1)%5,0), [1,1]]) {
+  assert.equal(classify(trajectory), "undetermined");
+}
+assert.equal(classify([Infinity, ...Array(12).fill(0)]), "out-of-domain");
 /**
  * eigenform 自检：SKILL.md 的八节 / §1.5 witness 层 / 六件 / §3 判定步骤 / §4 循环体 / §5 用例表 / §6 断言 / 无本机路径 / 载体入口，
  * 以及 eigenform.mjs 的可数值化用例复算。判据全是文本结构 + 负向样本，不由模型自述——检查器构成观察者（§6）。
@@ -38,7 +48,8 @@ const LOOP = ["h[n] = snapshot(O)", "d[n] = A(O)", "if d[n] = ∅ and verify(O",
 /** §3 五步各自的判定式：右边界必须钉住——「orbit」改成「orbitXYZ」这类子串超集在纯 includes 下仍全绿（外部变异实测） */
 const DECIDE_STEPS = [/\bdefined\(/, /F\(J\)\s*!=\s*J/, /\bencodable\(/, /\bobserver\b/, /\borbit\(/];
 /** §5 用例表的 verdict 值域（与 §1 的 Verdict 类型同源，允许行内带括号说明） */
-const VERDICTS = ["convergent", "oscillating", "divergent", "out-of-domain", "instruction-only"];
+const SYMBOLIC = {1:"equation",6:"geometric-limit",8:"fixed-term",9:"equation",10:"fixed-term",11:"theorem",13:"symbolic",15:"fixed-term"};
+const VERDICTS = ["convergent", "oscillating", "divergent", "out-of-domain", "instruction-only", "undetermined"];
 const order = (t, names) => {
   const at = names.map((n) => t.indexOf(n));
   return at.every((x) => x >= 0) && at.every((x, i) => i === 0 || x > at[i - 1]);
@@ -102,7 +113,7 @@ const RULES = [
       const rows = useCaseRows(t);
       return (
         rows.length === 15 &&
-        rows.every((c, i) => c.length === 6 && c[0] === String(i + 1) && c[3] !== "" && VERDICTS.includes(leadWord(c[4])))
+        rows.every((c, i) => c.length === 6 && c[0] === String(i + 1) && c[3] !== "" && (SYMBOLIC[i+1] ? leadWord(c[4]) === SYMBOLIC[i+1] : VERDICTS.includes(leadWord(c[4]))))
       );
     },
   },

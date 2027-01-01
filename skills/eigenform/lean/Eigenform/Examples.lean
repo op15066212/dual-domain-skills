@@ -41,7 +41,11 @@ example :
   Eigenform.Numbers.exp_fixed
 
 /-- §3：恒等步骤跑 3 轮不改变状态（`runSteps` 的最小实例）。 -/
-example : Eigenform.Run.runSteps (⟨id, id⟩ : Eigenform.Run.Step Nat) 3 5 = 5 := rfl
+private def eraseState : Eigenform.Run.Step Nat (Option Nat) :=
+  ⟨some, fun v => v.getD 0, fun _ => 0, fun _ => rfl⟩
+example : eraseState.fire 5 3 = (0, some 5) := rfl
+example : eraseState.rollback (eraseState.fire 5 3) = 5 := rfl
+example : classify (fun _ => 3) 0 = Verdict.undetermined := by decide
 
 /-- §15：Bool 上不存在满射 `α → α → Bool`（罗素的判定版）。 -/
 example (f : Bool → Bool → Bool) : ¬ Function.Surjective f :=

@@ -15,7 +15,7 @@ description: "自指、悖论与迭代收敛：给出算子、定义域与初值
 
 形成：给出算子、定义域和初值。引入：证明不动点或提供精确周期。消去：代回原算子验证，声称最小周期还要排除更早返回。反例：步长很小也可能持续漂移；达到迭代上限只能报告未决。
 
-下面的五种判定仅适用于给定算子与定义域，不是其他任务的验收结论。
+下面的六种判定仅适用于给定算子与定义域，不是其他任务的验收结论。
 
 # eigenform · 形式卡
 
@@ -29,7 +29,7 @@ description: "自指、悖论与迭代收敛：给出算子、定义域与初值
 Domain  := Set<Any>                 // 自反域：允许 F 作用于自身
 Op<A>   := (A) -> A
 Problem := { F: Op, D: Domain, X0?: Any, N?: Int, Σ?: Op[] }
-Verdict := convergent | oscillating | divergent | out-of-domain | instruction-only   // 五值封闭，无 unknown
+Verdict := convergent | oscillating | divergent | out-of-domain | instruction-only | undetermined
 ```
 
 ## 1.5 判定的复算依据（witness）
@@ -92,14 +92,13 @@ run(O, A, Σ, N):                 // O = 对象，A = 分析器，Σ = 允许操
   return out-of-budget(O, d[N]) // 终点 = d[N] = ∅ 且 verify 通过；|d| 的升降只用于区分 divergent / oscillating，不作收敛判据。报告剩余缺陷，不宣称完成
 ```
 
-形式化：`Eigenform.Run`（`Step.rollback` / `runSteps` / `rollback_runSteps`）——回滚语义可证，轨迹（每一步留下的记录）判定仍走 Lean `Eigenform.Core.classify`（与 §4 轨迹表同一判定标准）；
-
-该函数只覆盖 convergent / oscillating / divergent 三值，out-of-domain 与 instruction-only 由 §3 第 1 步与越界判据给出，本库未形式化。
+Lean 对缺陷计数分类，N 为窗口起点。JS 只观察数值尾窗 12 项。全等报 convergent，周期 2 至 4 的对应项误差不超过 1e-10 且周期振幅超过 1e-9 报 oscillating。绝对值以固定正步长增长（步长超过 1e-9，误差不超过 1e-10）报 divergent，其余含短窗口报 undetermined。全程越界优先。有限迹象不能证明无限轨迹的极限。
 
 | 轨迹 | 判据 | 处置 |
 | --- | --- | --- |
 | convergent | 终点：d[N] = ∅ 且 verify 通过（Lean 侧 `classify d N = convergent`，其 d 是缺陷计数 `Nat`：`d N = 0` 即这里的集合 d = ∅）；\|d\| 是否单调不作判据 | 完成，J = O |
-| oscillating | 未到终点且不属于 divergent；这是三值分类的剩余项，不等于已证周期轨道 | 换域或换算子 |
+| oscillating | 缺陷非零且连续四项呈 a,b,a,b，a ≠ b | 复核周期 |
+| undetermined | 缺陷未归零且未见交替或连续上升 | 补证据 |
 | divergent | 未到终点，且 \|d\| 连续两轮上升、中间无下降 | 回退 h[0]，重定义域 |
 | out-of-domain | x₀ 或落点越出 D，或改动 ∉ Σ。数值载体不读 D，仅用非有限值或绝对值 >1e6 作代理；它与数学越界可能不同 | 回退该步；明报代理与数学判定差异 |
 | instruction-only | 走不到第 5 步：defined 失败且禁止扩域，或 encodable 判不出（§3 第 1、3 步） | 补人工指令，不算完成 |
@@ -114,23 +113,25 @@ run(O, A, Σ, N):                 // O = 对象，A = 分析器，Σ = 允许操
 
 - 表的结构通过不证明内容；语义复算看 `eigenform.mjs`，上限见 §7。
 
-| # | F | D | J | verdict | 原典节号 |
+§5 的 equation、geometric-limit、fixed-term、theorem、symbolic 标记数学对象的种类，不进入数值 Verdict。
+
+| # | F | D | J | 结论或类型 | 原典节号 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | X ↦ {X}（无限嵌套盒） | 非良基集合 | 无限嵌套盒 W = {W} | convergent | 4 |
+| 1 | X ↦ {X}（无限嵌套盒） | 非良基集合 | 无限嵌套盒 W = {W} | equation（须给非良基公理） | 4 |
 | 2 | x ↦ 2 + 1/x | R | 1+√2（另一根 1−√2 排斥） | convergent | 4 |
 | 3 | x ↦ 1/x | R∖{0} | 1 | oscillating（x₀∉{0,1,−1} 时 2-周期） | 4 |
 | 4 | x ↦ x² − 2 | [−2,2] | 2、−1 | out-of-domain（x₀=3 落在 D 外；不动点 2、−1 仍在 D 内） | 4 |
 | 5 | x ↦ x + 1 | R（禁止扩域） | ⊥ | instruction-only（无不动点且 Σ 不许扩域，只能交人工） | 3 |
-| 6 | K ↦ K{KK}K | 分形 | 极限 K | convergent（一次展开 16 段） | 4 |
+| 6 | K ↦ K{KK}K | 分形 | 极限 K | geometric-limit（需指定度量和缩放） | 4 |
 | 7 | X ↦ ¬(X X)（罗素的 R） | {T,F}（禁止扩域） | ⊥ | instruction-only（无形式解且不许扩域；扩域见 #8） | 7 |
-| 8 | 同上，真值扩域 | {T,F,I}，¬I = I | I | oscillating（非经典解） | 15 |
-| 9 | X ↦ {X} 的迭代极限 | 非良基集合 | W = {W} | convergent（须扩域） | 13 |
-| 10 | G = λx. F(x x) | 无类型 λ | G G | convergent（有限构造） | 4 |
-| 11 | Q(t) = J(G(t,t)) | {T,F} | J 必有不动点 | convergent（J 必有不动点，λ 项有限构造；与「¬ 无不动点」矛盾 ⇒ 无满射，Lean: Diagonal.no_surjective_prop） | 15 |
+| 8 | 同上，真值扩域 | {T,F,I}，¬I = I | I | fixed-term（¬I = I） | 15 |
+| 9 | X ↦ {X} 的迭代极限 | 非良基集合 | W = {W} | equation（扩域假设） | 13 |
+| 10 | G = λx. F(x x) | 无类型 λ | G G | fixed-term（G G →β F(G G)，不保证正规化） | 4 |
+| 11 | Q(t) = J(G(t,t)) | {T,F} | J 必有不动点 | theorem（假设弱点满射推出不动点，取否定得矛盾） | 15 |
 | 12 | x ↦ x + 1（计数） | N（允许扩域） | ⊥ | divergent（扩域后轨道严格增，抗拒不动点） | 10 |
-| 13 | 听读序列 1, 11, 21, … | 符号串 | 三元组 | oscillating（极限中振荡） | 6.1 |
+| 13 | 听读序列 1, 11, 21, … | 符号串 | 三元组 | symbolic（字符串演化，未证明周期） | 6.1 |
 | 14 | x ↦ x ∪ {x}（冯·诺依曼后继） | 有限集（List，允许扩域） | ⊥（原地无解，扩域后得 V） | divergent（numerosity \|V n\| = n 严格增；Lean: V_succ_not_fixed） | 8 |
-| 15 | D = 去一层（项降一阶 / 集合去外层括号） | 无限层叠 | exp（D(exp) = exp） | convergent（不动点 = 常值层叠；有限层叠唯一不动点是空表；Lean: exp_fixed / list_shell_fixed） | 11 |
+| 15 | D = 去一层（项降一阶 / 集合去外层括号） | 无限层叠 | exp（D(exp) = exp） | fixed-term（按去层算子） | 11 |
 
 ## 6 断言
 
@@ -157,6 +158,8 @@ P -> decide(P) == trajectory -> run(O, A, Σ, N)   // 多轮迭代
 数值上限：`classify` 不接收 D，绝对值 >1e6 的 out-of-domain 是代理；在 R 中仍有限的发散轨道可能被它截断。
 遇到代理与数学判定不一致须显式报告，不能称两者一致。
 ```
+
+`Diagonal` 证明类型论对角定理。`Numbers` 与 `Observer` 只验证给定表示和观察接口，`Run` 只验证纯状态快照。三者不证明实数分析、外部观察可靠性或磁盘恢复。
 
 Lean 4 库在 `lean/`：无 Mathlib，无 `sorry`；定理与例的条数是会变的值，不抄进本卡——复算命令与期望只落 `REFERENCE.md` 的「规模」一节。
 
