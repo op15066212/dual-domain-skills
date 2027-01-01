@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgv, runFalsifier, makeSeam, appendSeam, readSeams, isFixpoint } from "./loop.mjs";
 
+import { worldOf } from "./turn.mjs";
 let fail = 0;
 const ok = (n, c, d) => { if (!c) { console.error("red " + n + (d ? "：" + d : "")); fail++; } };
 
@@ -53,6 +54,22 @@ ok("绿+同指纹 -> 停", isFixpoint(mk(["green", "green"], ["h", "h"])).fixed 
 ok("绿但指纹在变 -> 不停", isFixpoint(mk(["green", "green"], ["h1", "h2"])).fixed === false);
 ok("指纹不变但没绿 -> 不停", isFixpoint(mk(["green", "red"], ["h", "h"])).fixed === false);
 ok("只有一条 -> 不停", isFixpoint(mk(["green"], ["h"])).fixed === false);
+
+async function observe(content) {
+  return worldOf({api:async url => {
+    const q = new URL(url,"http://localhost");
+    if (q.pathname.endsWith("/log")) return {status:200,json:{commits:[{hash:"abc"}]}};
+    if (q.pathname.endsWith("/status")) return {status:200,json:{repo:true,groups:{workingTree:[{path:"a & b"}]}}};
+    if (q.searchParams.get("path") !== "a & b" || q.searchParams.get("group") !== "workingTree") throw Error(url);
+    return {status:200,json:{diff:content===null?null:{originalContent:"base",modifiedContent:content}}};
+  }}, "project");
+}
+const firstWorld = await observe("abc");
+const otherWorld = await observe("abd");
+ok("同路径等长改写", firstWorld.hash && firstWorld.hash !== otherWorld.hash);
+ok("不变内容", firstWorld.hash === (await observe("abc")).hash);
+const missing = await observe(null);
+ok("缺少 diff 时不得提前停止", !isFixpoint(mk(["green","green"],[missing.hash,missing.hash])).fixed);
 
 // ⑥ 死亡判据的反向样本：把「同指纹」判据改坏后必须答出相反结论
 const brokenFixed = (s) => s.slice(-2).every((x) => x.verdict.kind === "green");

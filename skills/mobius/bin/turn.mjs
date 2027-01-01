@@ -16,15 +16,29 @@ async function lastUserMessageId(client, target) {
 }
 
 /** 世界侧两腿：HEAD 与改动清单。项目不是 git 仓就返回 null —— 不许拿假值冒充。 */
-async function worldOf(client, projectId) {
+export async function worldOf(client, projectId) {
   if (!projectId) return null;
+  projectId = encodeURIComponent(projectId);
   const [lg, st] = await Promise.all([
     client.api(`/api/git/log?projectId=${projectId}&limit=1`),
     client.api(`/api/git/status?projectId=${projectId}`),
   ]);
   if (st.json?.repo !== true) return null;
   const commit = (lg.json?.commits || [])[0] || null;
-  return worldHash(commit, st.json);
+  if (lg.status !== 200 || st.status !== 200 || !commit?.hash) return null;
+  const diffs = [];
+  for (const group of ["merge","index","workingTree","untracked"]) {
+    for (const entry of st.json.groups?.[group] ?? []) {
+      const path = entry.path ?? entry;
+      const result = await client.api("/api/git/diff?projectId=" + projectId +
+        "&group=" + group + "&path=" + encodeURIComponent(path));
+      const diff = result.json?.diff;
+      if (result.status !== 200 || !diff || (diff.path && diff.path !== path))
+        return {head:commit.hash,hash:null};
+      diffs.push({...diff,group,path});
+    }
+  }
+  return worldHash(commit, st.json, diffs);
 }
 
 export async function runTurn({ step, compare, opts }) {
@@ -34,7 +48,7 @@ export async function runTurn({ step, compare, opts }) {
   // ① 派单。正文来自 --texts 文件，textSource 必须显式声明，否则 preflight 的守卫静默失效。
   const { ctx } = await compare(
     { target: step.target, text: step.text, waitMs: opts.waitMs, textSource: "file" },
-    { withGoal: true },
+    { withGoal: false },
   );
 
   // ② 双树定位

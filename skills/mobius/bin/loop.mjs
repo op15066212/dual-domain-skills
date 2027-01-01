@@ -30,12 +30,25 @@ export function runFalsifier(spec, { cwd, timeoutMs = 120000 } = {}) {
   return { kind: "red", rc: r.status, tail, why: "" };
 }
 
-// ── 世界树的指纹：HEAD + 改动清单。不是 diff 文本，因为它会随无关改动抖动。
-export function worldHash(commit, status) {
-  const head = commit?.hash || "";
-  const g = status?.groups || {};
-  const paths = ["merge", "index", "workingTree"].flatMap((k) => (g[k] || []).map((x) => k + ":" + (x.path || x)));
-  return { head, hash: crypto.createHash("sha256").update(head + "\n" + paths.sort().join("\n")).digest("hex").slice(0, 16) };
+// Only complete content observations can witness a fixed point.
+export function worldHash(commit, status, diffs = []) {
+  const head = commit?.hash;
+  const groups = status?.groups;
+  if (!head || !groups || status.truncated || groups.truncated) return {head, hash:null};
+  const records = [];
+  for (const group of ["merge","index","workingTree","untracked"]) {
+    for (const item of groups[group] ?? []) {
+      const path = item.path ?? item;
+      const diff = diffs.find(d => d.group === group && d.path === path);
+      if (!diff || diff.binary || diff.truncated ||
+          typeof diff.originalContent !== "string" || typeof diff.modifiedContent !== "string")
+        return {head, hash:null};
+      records.push(JSON.stringify([group, path, item.status, item.originalPath,
+        diff.originalContent, diff.modifiedContent]));
+    }
+  }
+  const hash = crypto.createHash("sha256").update(JSON.stringify([head, records.sort()])).digest("hex");
+  return {head, hash};
 }
 
 // ── seam：一条记录同时钉住思路侧与世界侧。缺一条腿就不许写。
@@ -60,6 +73,7 @@ export function readSeams(file) {
 export function isFixpoint(seams, rounds = 2) {
   if (seams.length < rounds) return { fixed: false, why: `只有 ${seams.length} 条，至少要 ${rounds}` };
   const last = seams.slice(-rounds);
+  if (!last.every(s => typeof s.worldHash === "string" && s.worldHash.length)) return {fixed:false, why:"缺完整内容，不能判定收敛"};
   const greens = last.every((s) => s.verdict?.kind === "green");
   const same = new Set(last.map((s) => s.worldHash)).size === 1;
   if (!greens && !same) return { fixed: false, why: "判据未全绿，且世界在变" };
