@@ -67,7 +67,7 @@ async function send(ctxIn, { onPost, mid } = {}) {
 const cmd = process.argv[2];
 const a = args(process.argv.slice(3));
 
-try {
+async function main() {
   if (commands.includes(cmd)) {
     try {
       const result = await command(cmd, process.argv.slice(3), send);
@@ -77,7 +77,7 @@ try {
       log({state:'非法',canExit:false,canSend:false,why:error.message});
       process.exitCode = 1;
     }
-    process.exit(process.exitCode);
+    return process.exitCode;
   }
   if (cmd === "doctor") {
     const { client, port } = connect();
@@ -91,7 +91,7 @@ try {
       pendingUiRequests: n("pendingUiRequests"),
       self: self.id, selfVia: self.via,
     }, null, 1));
-    process.exit(health.status === 200 && state.status === 200 ? 0 : 1);
+    return health.status === 200 && state.status === 200 ? 0 : 1;
   }
 
   if (cmd === "state") {
@@ -104,7 +104,7 @@ try {
       streaming: run.get(x.id)?.isStreaming ?? null,
     }));
     console.log(JSON.stringify(rows, null, 1));
-    process.exit(0);
+    return 0;
   }
 
   if (cmd === 'goal') throw new Error('目标命令已停用；本工具只发送正文，不操作 Goal');
@@ -126,7 +126,7 @@ try {
     await new Promise((resolve, reject) => {
       process.stdout.write(receipt + "\n", error => error ? reject(error) : resolve());
     });
-    process.exit(0);
+    return 0;
   }
 
   if (cmd === "loop") {
@@ -142,7 +142,7 @@ try {
 
     if (a.dry !== undefined || !a.run) {
       console.log(JSON.stringify({ dry: true, falsifier: a.falsifier ? "有" : "无（本轮一律 inconclusive）", plan }, null, 1));
-      process.exit(0);
+      return 0;
     }
 
     const seamFile = String(a.seam || path.join(process.cwd(), "seam.jsonl"));
@@ -159,13 +159,17 @@ try {
       if (out.fixpoint.fixed) { done.at(-1).why = out.fixpoint.why; break; }
     }
     console.log(JSON.stringify({ dry: false, seamFile, done }, null, 1));
-    process.exit(0);
+    return 0;
   }
 
   console.error("用法: mobius.mjs doctor | state | create PEER [--observe-first] [--require-plan] [--trials N] | preview ID TICKET ACTION [--exit] | status ID | turn ID TICKET (plan|revise|accept|withdraw|work|trial) | turn ID TICKET (propose|agree|confirm|ack) --exit | turn ID TICKET decline | seen ID TICKET --exit | recover ID | force-rotate ID TICKET | send --target <id> (--text <文本> | --text-file <文件|->) [--no-goal] [--expect-title <子串>] | loop --a <id> --b <id> --texts <file> [--turns N] [--run]");
-  process.exit(2);
+  return 2;
+}
+
+try {
+  process.exitCode = await main();
 } catch (e) {
-  if (e instanceof HookError) { log({ blockedBy: e.hookId, detail: e.detail }); process.exit(1); }
-  console.error("mobius: " + e.message);
-  process.exit(1);
+  if (e instanceof HookError) { log({ blockedBy: e.hookId, detail: e.detail }); }
+  else console.error("mobius: " + e.message);
+  process.exitCode = 1;
 }

@@ -17,7 +17,7 @@ const runtimes=[a,b].map(sessionId=>({sessionId,status:'idle',runtimeGeneration:
 const messages=[];
 let onReceipt=null;
 let gets=0,lastPost=0;
-let delta,wireMatch;
+let delta;
 const userText='Fixture: count the blue tiles.';
 const userMessages=[{id:'origin',role:'user',text:userText},{id:'ack',role:'user',text:'HS-FIXTURE-01 receipt'}];
 const server=createServer(async (req,res)=>{
@@ -30,11 +30,11 @@ const server=createServer(async (req,res)=>{
   else if(req.url==='/api/sessions/'+b+'/prompt') {
     let raw='';req.setEncoding('utf8');for await(const chunk of req) raw+=chunk;
     const {message}=JSON.parse(raw);
-    messages.push({role:'user',timestamp:Date.now(),text:message.trim()});
+    messages.push({requestId:JSON.parse(raw).requestId,role:'user',timestamp:Date.now(),text:message.trim()});
     gets=0;lastPost=Date.now();
     const {requestId}=JSON.parse(raw);
     delta=lastPost-Number(requestId.split('-')[0]);
-    wireMatch=readFileSync(path.join(dir,'mobius-'+requestId+'.txt'),'utf8').trim()===message.trim();
+    assert.ok(!existsSync(path.join(dir, "mobius-"+requestId+".txt")));
     onReceipt?.();
     out={result:{accepted:true}};
   } else if(req.url==='/api/sessions/'+b+'/messages'){gets++;out={messages,total:messages.length};}
@@ -47,6 +47,7 @@ try {
   writeFileSync(path.join(dir,'PiDeck','settings.json'),JSON.stringify({webServicePort:server.address().port,webServiceToken:'fixture'}));
   writeFileSync(file,JSON.stringify(pending));
   const env={...process.env,APPDATA:dir,HOME:dir,USERPROFILE:dir,PIDECK_SESSION_ID:a,TMP:dir,TEMP:dir,TMPDIR:dir};
+  delete env.PIDECK_TOKEN; delete env.PIDECK_PORT; delete env.PIDECK_SETTINGS_PATH;
   const child=promisify(execFile);
   const root=path.dirname(fileURLToPath(import.meta.url));
   const run=async (name,args)=>child(process.execPath,[path.join(root,name),...args],{env,timeout:35000});
@@ -179,7 +180,7 @@ try {
     }
     assert.equal(observer.observation?.attempt,'sent',JSON.stringify({
       mode:observer.observation?.mode,attempt:observer.observation?.attempt,
-      gets,delta,wireMatch,postAge:Date.now()-lastPost,lastObservation:Date.now()-observer.at,
+      gets,delta,postAge:Date.now()-lastPost,lastObservation:Date.now()-observer.at,
       live:observer.alive,error:observer.error,received:messages.filter(m=>m.text.startsWith('HS-RELAY-'+wake)).length,
       lock:existsSync(path.join(dir,'.local','state','mobius-creation-v2.json.lock'))
     }));

@@ -44,5 +44,5 @@ lake env lean ax.lean && rm ax.lean
 ## 不在库内
 
 - §7 罗素 `R = ¬(X X)`、§13 单元素集 `W = {W}`（非良基）、§4 Koch（分形极限）：依赖类型不允许 `x x`，这正是卡内 `encode` 边界；Church–Curry 只留影子 `church_curry_shadow`。
-- `classify` 只产出 `convergent` / `divergent` / `oscillating`；`Verdict` 的 `outOfDomain` / `instructionOnly` 由决定层判（`decide` 第 1 步 / 改动 ∉ Σ）。
+- `classify` 只产出 `convergent` / `divergent` / `oscillating` / `undetermined`；`Verdict` 的 `outOfDomain` / `instructionOnly` 由决定层判（`decide` 第 1 步 / 改动 ∉ Σ）。
 - `Converges` 与 `classify` 的接口是 `classify_of_converges`：最终归零 ⇒ 某点判 convergent；反向不成立，终点为 0 不保证其后仍为 0。

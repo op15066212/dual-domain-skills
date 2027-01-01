@@ -270,7 +270,7 @@ try{
       const {message,requestId}=JSON.parse(raw);
       bodies.push(message);
       events.push({dest,requestId,busy:run.size});
-      const entry={text:message,role:'user',timestamp:Date.now()};
+      const entry={requestId,text:message,role:'user',timestamp:Date.now()};
       if(events.length===5)withheld=()=>inboxById.get(dest).push(entry);
       else inboxById.get(dest).push(entry);
       set(dest);
@@ -289,6 +289,7 @@ try{
     return new Promise((resolve,reject)=>{
       const env={...process.env,HOME:tmp,USERPROFILE:tmp,TEMP:tmp,TMP:tmp,TMPDIR:tmp,
         PIDECK_SESSION_ID:who,APPDATA:tmp};
+      delete env.PIDECK_TOKEN; delete env.PIDECK_PORT; delete env.PIDECK_SETTINGS_PATH;
       const proc=spawn(process.execPath,[cli,...args],{env,timeout:15000});
       let out='',err='';
       proc.stdout.on('data',d=>out+=d);proc.stderr.on('data',d=>err+=d);

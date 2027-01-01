@@ -178,32 +178,11 @@ for (const f of fs.readdirSync(dir).filter((x) => /^check-.*\.mjs$/.test(x)).sor
   guardsByFile[f] = parseGuards(fs.readFileSync(path.join(dir, f), "utf8"));
 }
 
-// 跨仓：映射表的「位置」列写着这条判据在哪个仓。判据要去那个仓读 @guards，
-// 否则 8 条裸缺陷全是假红——它们真有人挡着，只是不在本仓。
-//
-// 这与我今天在 prove-check 上抓到的缺陷同形：**判据只看自己脚下，报告别处「没有」。**
-const WHERE = {
-  mobius: dir,
-  "pi/agent": path.resolve(process.env.USERPROFILE || process.env.HOME || "", ".pi", "agent", "bin"),
-  "session-doctor": path.resolve(process.env.USERPROFILE || process.env.HOME || "", "projects", "session-doctor", "bin"),
-  canon: path.resolve(process.env.USERPROFILE || process.env.HOME || "", ".pi", "agent", "canon", "work", "graph"),
-};
+// Public distribution only checks its own bin directory.
 const missingWhere = [];
-const localNames = new Set(Object.keys(guardsByFile));
 for (const [id, v] of mapping) {
-  for (const n of v.names || []) {
-    const base = n.replace(/\.mjs$/, "") + ".mjs";
-    if (localNames.has(base)) continue;
-    const d = WHERE[v.where];
-    const key = v.where + "/" + base;
-    if (Object.keys(guardsByFile).some((f) => f === key)) continue;
-    if (!d) { missingWhere.push(id + "：位置列「" + v.where + "」没有对应目录"); continue; }
-    const p = path.join(d, base);
-    if (!fs.existsSync(p)) { missingWhere.push(id + "：" + v.where + " 里没有 " + base); continue; }
-    guardsByFile[key] = parseGuards(fs.readFileSync(p, "utf8"));
-  }
+  if (!v.reading && v.where !== "mobius") missingWhere.push(id + " 未知位置");
 }
-
 const defects = parseDefects(md);
 const r = judge(guardsByFile, mapping, missingWhere, defects);
 
@@ -224,7 +203,7 @@ if (orphans.length) {
 console.log("");
 console.log("  " + Object.keys(guardsByFile).length + " 条 check / " + mapping.size + " 条缺陷 / " +
   r.covered + " 条被引用 / " + r.ghost.length + " 幽灵 / " + r.bare.length + " 裸 / " + r.load.length + " 集中");
-if (r.ghost.length || r.bare.length || r.unmapped.length || r.overreach.length || sampleBad) {
+if (r.missingWhere.length || r.ghost.length || r.bare.length || r.unmapped.length || r.overreach.length || sampleBad) {
   if (sampleBad) console.error("guards：" + sampleBad + " 条样本不符");
   process.exit(1);
 }

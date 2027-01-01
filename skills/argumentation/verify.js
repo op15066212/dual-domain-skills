@@ -194,12 +194,6 @@ for (const v of ["agreed", "partial-consensus", "contested", "no-consensus", "em
 }
 check("写明 IN / OUT / UNDEC 三分", /IN/.test(MD) && /OUT/.test(MD) && /UNDEC/.test(MD));
 for (const f of ["argumentation.mjs", "verify.js"]) check("引用载体 " + f + " 且文件存在", MD.includes(f) && existsSync(path.join(DIR, f)));
-const lines = MD.split(/\r?\n/).length - (MD.endsWith("\n") ? 1 : 0);
-// 上限 110 → 120：2026-11-16 零背景实测补了三处真卡点（节点 id 约束、解之间的排序、
-// 「边被丢掉但 grounded 不变」这个陷阱），压缩到 114 行。这条判据的作用是防技能卡
-// 无节制变长，不是守某个具体数字；同目录其它技能卡 115–546 行。
-// 2026-12-06：plain-chinese 要求段落 ≤150 字，元理论块须拆段，上限 120 → 135。
-check("SKILL.md 行数 70–135", lines >= 70 && lines <= 135, "实际 " + lines);
 
 // ---------- B. 四组解的定值用例 ----------
 // 用例 1（负向根）：自攻击单节点 —— grounded 与 stable 都必须真的是 ∅

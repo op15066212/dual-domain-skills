@@ -41,6 +41,15 @@ try { await runHooks({ binDir: dir, when: "before-send", ctx: {} }); } catch (e)
 if (!caught || caught.hookId !== "x") { console.error("red 坏钩子没有抛 HookError：判定形同虚设"); fail++; }
 const {run:sendBody}=await import("./hooks/send.mjs");
 const ctx={workDir:dir,text:"body",target:"fake",requestId:"example",client:{api:async()=>{throw Error("offline")}}};
+const {readToken}=await import("./core.mjs");
+const conf=path.join(dir,"settings.json");
+fs.writeFileSync(conf,JSON.stringify({webServiceToken:"test",webServicePort:1234}));
+if (readToken({PIDECK_SETTINGS_PATH:conf}).port!==1234 ||
+    readToken({PIDECK_TOKEN:"override",PIDECK_PORT:"1235",PIDECK_SETTINGS_PATH:conf}).token!=="override")
+  throw Error("credential precedence");
+let rejected=false;
+try { readToken({PIDECK_TOKEN:"test",PIDECK_PORT:"65536"}); } catch { rejected=true; }
+if(!rejected) throw Error("bad port");
 const before=fs.readdirSync(dir).sort().join();
 await sendBody(ctx).then(()=>{throw Error("expected failure")},e=>{if(e.message!=="offline")throw e});
 if(fs.readdirSync(dir).sort().join()!==before) throw Error("temporary payload leaked");

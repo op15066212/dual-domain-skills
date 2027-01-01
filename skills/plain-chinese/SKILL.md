@@ -93,9 +93,10 @@ description: "中文改写：让初次阅读的人看懂报告、回复或界面
 | R8 | 无流水账词 | 按时间记你做了什么 |
 
 ```bash
-node "$HOME/.config/magpie/library/skills/plain-chinese/verify.js" 回答.md --answer
-node "$HOME/.config/magpie/library/skills/plain-chinese/verify.js" 文档.md
-node "$HOME/.config/magpie/library/skills/plain-chinese/verify.js"
+# 在本技能目录运行
+node verify.js 回答.md --answer
+node verify.js 文档.md
+node verify.js
 ```
 
 R4 只判形状不判质量：破折号后有两个汉字就判绿。

@@ -150,7 +150,7 @@ function enumerate({ nodes, attacks }) {
     const maximal = free && !(threats & ~targets) && !covered[mask];
     const total = free && (targets | mask) === size - 1;
     if (maximal || total) {
-      const members = nodes.filter((_, i) => mask & (1 << i));
+      const members = nodes.filter((_, i) => mask & (1 << i)).sort(cmp);
       if (maximal) preferred.push(members);
       if (total) stable.push(members);
     }

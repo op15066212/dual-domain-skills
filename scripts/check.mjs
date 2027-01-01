@@ -12,7 +12,7 @@ const checks = {
   eigenform: 'verify.js',
   mobius: 'bin/gate.mjs',
   'plain-chinese': 'verify.js',
-  'reactive-dispatch': null,
+  'reactive-dispatch': 'verify.mjs',
   'second-order-cot': 'verify.js'
 };
 assert.deepEqual(readdirSync(root).sort(), Object.keys(checks).sort());
@@ -27,11 +27,6 @@ try {
     const doc = readFileSync(join(cwd,'SKILL.md'),'utf8');
     const front = doc.split(/^---\s*$/m)[1];
     assert.ok(front && front.split(/\r?\n/).includes('name: '+name) && /^description:\s*\S/m.test(front),name);
-    if (!command) {
-      assert.ok(doc.includes('可写范围') && doc.includes('接管') && doc.includes('回执'));
-      console.log(name, 'document checks only');
-      continue;
-    }
     const r=spawnSync(process.execPath,[command],{cwd,env,timeout:360000,encoding:'utf8',maxBuffer:8*1024*1024});
     if (r.error) throw r.error;
     if (r.status!==0) throw Error(name+' failed '+r.status+'\n'+r.stdout+'\n'+r.stderr);

@@ -119,7 +119,7 @@ node gate.mjs                                           # 期望 rc=0，全部 c
 
 | 断言的边界 | 为什么 |
 | --- | --- |
-| 副本有三处，本判据只比两处 | `check-mirror` 比 library 与 `~/.pi/agent/skills` 这一对。`~/.codex`、`~/.claude` 的旧快照由 magpie 同步，列为「已知差」，只报不修。 |
+| 镜像检查 | 设置 `MOBIUS_MIRROR` 指向独立副本后运行 `node bin/check-mirror.mjs`。未指定则只跑样本。 |
 | seam 的会话侧是 `messageId`，不是 session entry | PiDeck 不暴露 entry；这是 M4「entryId × commitSha」的降级形式 |
 | pi 后端无法反查目标模式是否真的 on | 命令不回显；只有 DSH 后端有 `/dsh/goal` 可读 |
 | `/api/git/*` 只读，world 树的写入由宿主自己跑 git | 端点只有 status/diff/log |

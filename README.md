@@ -38,7 +38,7 @@ npm ci --prefix skills/mobius --ignore-scripts --no-audit --no-fund
 npm test
 ```
 
-`reactive-dispatch` 只检查文档。其他六项会运行各自的示例或测试。Lean 模型另用 [elan](https://github.com/leanprover/elan) 和各自的 `lean-toolchain` 检查。
+七项均运行示例或测试。使用 `node skills/reactive-dispatch/verify.mjs dispatch.jsonl` 检查自己的派单记录。Lean 模型另用 [elan](https://github.com/leanprover/elan) 和各自的 `lean-toolchain` 检查。
 
 ```sh
 (cd skills/eigenform/lean && lake build)
@@ -47,7 +47,7 @@ npm test
 
 ## 使用莫比乌斯之前
 
-真实派送需要已授权的 PiDeck 本机服务、兼容的 API 和可辨认的会话。当前适配器使用 Windows 的 `APPDATA` 查找设置。先看[协议](skills/mobius/references/creation.md)，再决定是否启用实际派送。不要在公开问题或日志里贴令牌、私有消息、运行账本或原始会话。运行命令前请检查作用范围，尤其是会发消息或执行外部命令的例子。
+真实派送需要已授权的 PiDeck 本机服务、兼容的 API 和可辨认的会话。设置 `PIDECK_TOKEN` 与可选的 `PIDECK_PORT`（默认 8765），也可用 `PIDECK_SETTINGS_PATH` 指向设置文件。令牌优先，其次是指定文件，最后尝试 Windows 的 `APPDATA`。服务只连本机。先看[协议](skills/mobius/references/creation.md)，再决定是否启用实际派送。不要在公开问题或日志里贴令牌、私有消息、运行账本或原始会话。运行命令前请检查作用范围，尤其是会发消息或执行外部命令的例子。
 
 预演、尝试发送、接收方核收、开始处理和工作完成各需各自的证据。测试通过只覆盖给定样本，不能保证接手方理解任务，有限枚举也不能替代一般数学证明。
 

@@ -37,15 +37,22 @@ export function readBody(args) {
 
 // ── 连接
 export function readToken(env = process.env) {
-  const base = env.APPDATA;
-  if (!base) throw new Error("APPDATA 为空");
-  for (const dir of ["PiDeck", "PiDeck Dev"]) {
-    try {
-      const s = JSON.parse(fs.readFileSync(path.join(base, dir, "settings.json"), "utf8"));
-      if (s.webServiceToken) return { token: s.webServiceToken, port: Number(s.webServicePort || 8765) };
-    } catch { /* 下一个 */ }
+  const credentials = (token, value) => {
+    const port = Number(value ?? 8765);
+    if (typeof token !== "string" || !token.trim() || !Number.isInteger(port) || port < 1 || port > 65535)
+      throw Error("Invalid PiDeck token or port");
+    return {token,port};
+  };
+  if (env.PIDECK_TOKEN !== undefined) return credentials(env.PIDECK_TOKEN,env.PIDECK_PORT);
+  const settings = file => {
+    const s = JSON.parse(fs.readFileSync(file, "utf8"));
+    return credentials(s.webServiceToken,env.PIDECK_PORT ?? s.webServicePort);
+  };
+  if (env.PIDECK_SETTINGS_PATH) return settings(env.PIDECK_SETTINGS_PATH);
+  if (env.APPDATA) for (const dir of ["PiDeck","PiDeck Dev"]) {
+    try { return settings(path.join(env.APPDATA,dir,"settings.json")); } catch { /* try alternate installation */ }
   }
-  throw new Error("令牌为空：Web 服务没开，或设置文件不在 %APPDATA%/PiDeck/settings.json");
+  throw Error("Set PIDECK_TOKEN or PIDECK_SETTINGS_PATH");
 }
 
 export function makeClient({ token, port }) {

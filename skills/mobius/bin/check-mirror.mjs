@@ -6,8 +6,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const home = process.env.USERPROFILE || os.homedir();
-const mirror = path.join(home, ".pi", "agent", "skills", "magpie-skills", ".skills", "mobius");
+const mirror = process.env.MOBIUS_MIRROR;
 
 // 保留原有的全树比较（不含 Magpie 元数据）。不把生成目录当作独立备份。
 function files(root, dir = root, out = new Set()) {
@@ -55,12 +54,7 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-// 其他客户端只作提示，不触发全局同步。
-for (const client of [".codex", ".claude"]) {
-  const dir = path.join(home, client, "skills", "mobius");
-  if (fs.existsSync(dir)) console.log("  note " + client + "：" + compare(SRC, dir).status);
-}
-const result = compare(SRC, mirror);
+const result = mirror ? compare(SRC, mirror) : {bad:[],status:"未设置 MOBIUS_MIRROR"};
 for (const problem of result.bad) console.error("red " + problem);
 console.log((result.bad.length ? "FAIL" : "PASS") + " 路径判定与反例；Pi：" + result.status);
 process.exitCode = result.bad.length ? 1 : 0;

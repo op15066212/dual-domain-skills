@@ -173,7 +173,7 @@ cd lean && lake build        # lake 不在 PATH 时用 elan 安装目录下的�
 
 分工（时间序）：推理阶段归技能 `second-order-cot`；需判「谁能否定谁」时归技能 `argumentation`；成立与不成立归本技能。
 
-交付前复审分两级：各技能自己的 `verify.js` 判本文件，跨技能复审走闸门（一次跑完全部判据的入口脚本）——在本机 pi 的 agent 目录里跑 `npm run check`（即 `bin/gate.mjs`）。这两级是本机唯一的复审出口声明，其他技能卡只指到这里。
+交付前在本技能目录运行 `node verify.js`。完整仓库安装依赖后，在根目录用 `npm test` 复核全部技能。
 
 四段（second-order-cot → argumentation → eigenform → 复审）按此序执行，不并跑；跳过的段不算已验。
 

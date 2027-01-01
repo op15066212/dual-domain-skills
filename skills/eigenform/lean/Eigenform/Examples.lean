@@ -40,7 +40,7 @@ example :
     Eigenform.Numbers.shell Eigenform.Numbers.expStack = Eigenform.Numbers.expStack :=
   Eigenform.Numbers.exp_fixed
 
-/-- §3：恒等步骤跑 3 轮不改变状态（`runSteps` 的最小实例）。 -/
+/-- 擦除状态后，原值只能从保存的快照恢复。 -/
 private def eraseState : Eigenform.Run.Step Nat (Option Nat) :=
   ⟨some, fun v => v.getD 0, fun _ => 0, fun _ => rfl⟩
 example : eraseState.fire 5 3 = (0, some 5) := rfl
