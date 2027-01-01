@@ -54,7 +54,7 @@ function fakeCtx(windowText, text, extra = {}) {
         if (typeof extra.total === "number") body.total = extra.total + (i - 1);
         if (extra.truncated) body.truncated = true;
         if (typeof extra.windowStart === "number") body.windowStart = extra.windowStart;
-        return { json: body };
+        return { status:200, json: body };
       }
     }
   };
@@ -86,8 +86,8 @@ for (const bad of [{role:'assistant'},{role:'tool'},{at:9}]) {
 
 // ── 红：探针不在窗口里（两种情形，detail 必须分开）──
 const r5 = await mod.run(fakeCtx("别的一段完全无关的窗口文本", TEXT));
-ok("窗口完整但探针不在 -> 红 not-seen，且说「窗口完整」",
-  r5.ok === false && r5.code === "not-seen" && String(r5.detail).includes("窗口完整"),
+ok("当前窗口但探针不在 -> 红 not-seen，且说「当前窗口」",
+  r5.ok === false && r5.code === "not-seen" && String(r5.detail).includes("当前窗口"),
   JSON.stringify(r5).slice(0, 140));
 
 const r6 = await mod.run(fakeCtx("别的一段完全无关的窗口文本", TEXT, { total: 1440, truncated: true, windowStart: 1306 }));
@@ -123,8 +123,8 @@ ok("窗口截断但 jsonl 里有 -> 绿（查盘上记录）",
   r9.ok === true && String(r9.detail).includes("jsonl"), JSON.stringify(r9).slice(0, 150));
 
 const r10 = await mod.run(fakeCtx("别的不相干窗口", ONELINE, { total: 1460, truncated: true, windowStart: 1326, sessionPath: diskWithout }));
-ok("窗口截断且 jsonl 里也没有 -> 红且说「可能真的没到」",
-  r10.ok === false && r10.code === "not-seen" && String(r10.detail).includes("真的没到"),
+ok("窗口截断且 jsonl 里也没有 -> 红且说「未能唯一核实」",
+  r10.ok === false && r10.code === "not-seen" && String(r10.detail).includes("未能唯一核实"),
   JSON.stringify(r10).slice(0, 160));
 
 const r11 = await mod.run(fakeCtx("别的不相干窗口", ONELINE, { total: 1460, truncated: true, windowStart: 1326 }));
@@ -157,6 +157,26 @@ ok("窗口历史有替换符、探针那条干净 -> 绿", r14.ok === true, JSON
 // 探针那条自己坏了 -> 必须红 mojibake（D3 不能回退）
 const r15 = await mod.run(fakeCtx("HS-C9-mobius �� 这条坏了", "HS-C9-mobius 这条坏了"));
 ok("探针那条有替换符 -> 红 mojibake", r15.ok === false && r15.code === "mojibake", JSON.stringify(r15).slice(0, 140));
+
+// 同一正文不能替代目标、请求或唯一性。
+const fresh = {role:'user',text:ONELINE,timestamp:11};
+async function receipt(rows, status=200, fields={}) {
+  const ctx=fakeCtx(ONELINE,ONELINE,{waitMs:0});
+  ctx.requestId='current';
+  ctx.client.api=async()=>({status,json:{messages:rows,...fields}});
+  return mod.run(ctx);
+}
+for (const [name, rows, status, fields] of [
+  ['同号异文',[{...fresh,requestId:'current'},{...fresh,requestId:'current',text:'other'}]],
+  ['请求号冲突',[{...fresh,requestId:'current',meta:{requestId:'other'}}]],
+  ['重复同文',[fresh,fresh]], ['错误请求',[{...fresh,requestId:'other'}]],
+  ['错误会话',[{...fresh,sessionId:'other'}]], ['错误窗口',[fresh],200,{sessionId:'other'}],
+  ['HTTP 失败',[fresh],503], ['错误响应',[fresh],200,{error:'offline'}], ['缺列表',null]
+]) ok(name+' 不得确认送达',(await receipt(rows,status,fields)).code==='not-seen');
+ok('同文但请求号可区分',(await receipt([{...fresh,requestId:'other'},{...fresh,requestId:'current'}])).ok);
+const strict=fakeCtx(TEXT.replaceAll('\n',' '),TEXT,{waitMs:0});
+strict.strict=true;
+ok('票据保留换行',(await mod.run(strict)).code==='not-seen');
 
 fs.rmSync(TMPD, { recursive: true, force: true });
 

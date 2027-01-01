@@ -191,6 +191,12 @@ try{
   assert.equal(p.replacements[0].id,waiting);
   const forged=structuredClone(m.readBook(file).pairs[0]);
   forged.pending.replacements[0].next=mid();assert.throws(()=>m.replay(forged));
+  const validEntry={role:'user',timestamp:p.claim,text:p.text,requestId:again};
+  for (const messages of [[validEntry,validEntry],[{...validEntry,sessionId:A===p.to?B:A}],[{...validEntry,requestId:mid()}]]) {
+    const conflict=async()=>({status:200,json:{messages,truncated:true}});
+    await assert.rejects(m.reconcile(file,id,again,conflict));
+    assert.equal(m.pending(file,id,again).claim,p.claim);
+  }
   const inbox=(role,text,timestamp=p.claim)=>async()=>({status:200,json:{messages:[{role,text,timestamp}]}});
   await watch(file,id,again,0,{...guard,sample:async()=>({actor:B,peer:probe,api:inbox('assistant',p.text)})});
   assert.equal(retries,1);assert.equal(m.pending(file,id,again).claim,p.claim);
