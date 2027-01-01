@@ -263,12 +263,13 @@ function checkOutput(text) {
 
   const refl = spanAfter(text, MARKS[3]);
   // C5：每答非空且不是敷衍占位词——步骤 5.1 明文「没有则写『无』」，所以「无」「不会」「没有」是合法答案，不设字数门槛。
-  // 5.3 例外：SKILL 步骤 5.3 要求指名视角表第一列的立场持有者（写不出即本步未生效），只额外放行明确写「无」的形态。
+  // 5.3 例外：SKILL 步骤 5.3 要求指名视角表第一列的立场持有者（写不出即本步未生效），否认时必须附上理由。
   const a53 = answerOf(refl, "5.3");
   const stanceNames = rows.map((c) => (c[0] || "").replace(/[（(].*$/, "").trim()).filter(Boolean);
   const namesOne = stanceNames.some((n) => a53.includes(n));
-  const declines53 = /^(?:无|没有)[。.，,\s]*$/.test(a53.trim());
-  judge("C5", ["5.1", "5.2", "5.3"].every((k) => nonPlaceholder(answerOf(refl, k))) && ((a53.length >= 12 && namesOne) || declines53));
+  const decline = /^(?:无|没有)[：:，,。.\s]+(.+)$/u.exec(a53.trim());
+  const declines53 = !!decline && substance(decline[1]) >= 8;
+  judge("C5", ["5.1", "5.2", "5.3"].every((k) => nonPlaceholder(answerOf(refl, k))) && (/^(?:无|没有)(?:$|[：:，,。.\s])/.test(a53.trim()) ? declines53 : (a53.length >= 12 && namesOne)));
 
   judge("C6", /若[^。；\n]{1,60}则/.test(text));
 
@@ -370,6 +371,11 @@ const c8b = checkOutput(C8_SYNONYM);
 console.log("[case] 负向样本（同义替换词）失败项: " + (c8b.failed.join(",") || "无"));
 ok("checkOutput 负向样本 C8_SYNONYM 只挂 C8", c8b.failed.length === 1 && c8b.failed[0] === "C8", "failed=" + c8b.failed.join(","));
 
+for (const [answer, expected] of [["无，因为各方立场和判断依据已经逐项标出",true],["没有：所有假设都明确标注了提出者",true],["无",false],["没有",false],["无，因为无",false],["无，哈哈哈哈哈哈哈哈哈哈",false]]) {
+  const sample = SAMPLE_OK.replace(/- 5\.3 .*/, "- 5.3 " + answer);
+  const result = checkOutput(sample);
+  ok("C5 例外 " + answer, expected ? result.passed.length === 8 : result.failed.includes("C5"));
+}
 const good = checkOutput(SAMPLE_OK);
 ok("checkOutput 合格样本 8/8 全过", good.passed.length === 8 && good.failed.length === 0, "failed=" + good.failed.join(","));
 
