@@ -3,7 +3,6 @@
 // 判据：node bin/mobius.mjs doctor  rc=0；send 的输出里 trace 含 preflight/send/goal/verify。
 // 反例：绕过入口将丢失收件核对、单帧限制与轮换保护。
 import {WAIT_MS} from "./hooks/verify.mjs";
-import { setTimeout as delay } from 'node:timers/promises';
 import fs from "node:fs";
 import path from "node:path";
 import { readToken, makeClient, resolveSelf, runHooks, assertText, readBody, HookError } from "./core.mjs";
@@ -43,7 +42,7 @@ async function send(ctxIn, { onPost, mid } = {}) {
     const ctx = { ...ctxIn, client, goal: false, requestId, waitMs: ctxIn.waitMs };
     const trace = [];
     for (const when of ["before-send", "after-accept", "after-goal"]) {
-      trace.push(...(await runHooks({ binDir: BIN, when, ctx, now: () => String(Date.now()) + Math.random() })));
+      trace.push(...(await runHooks({ binDir: BIN, when, ctx })));
     }
     return { ctx, trace };
   };
@@ -58,9 +57,6 @@ async function send(ctxIn, { onPost, mid } = {}) {
           options.body?.requestId !== requestId || options.body?.message !== message || !assertText(message).ok)
         throw new Error('只允许当前一条正文，不发目标帧');
       attempted = true;
-      // Windows loopback can report receipt a few ms before the sender's clock.
-      // Separate the observations without weakening verification or retrying.
-      if (process.platform === 'win32') await delay(32);
       if (onPost) await onPost();
     }
     return api(route, options);

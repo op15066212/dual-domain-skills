@@ -9,9 +9,15 @@ export const id = "send";
 export const when = "before-send";
 
 export async function run(ctx) {
-  const file = path.join(ctx.workDir || os.tmpdir(), `mobius-${ctx.requestId}.txt`);
-  fs.writeFileSync(file, ctx.text, "utf8");
-  const back = fs.readFileSync(file, "utf8");
+  const dir = fs.mkdtempSync(path.join(ctx.workDir || os.tmpdir(), "mobius-"));
+  const file = path.join(dir, "message.txt");
+  let back;
+  try {
+    fs.writeFileSync(file, ctx.text, {encoding:"utf8",flag:"wx",mode:0o600});
+    back = fs.readFileSync(file, "utf8");
+  } finally {
+    fs.rmSync(dir, {recursive:true,force:true});
+  }
   if (back !== ctx.text) return { ok: false, code: "roundtrip", detail: "落盘后读回的正文与原文不一致" };
   ctx.sentAt = Date.now();
   const r = await ctx.client.api(`/api/sessions/${ctx.target}/prompt`, {

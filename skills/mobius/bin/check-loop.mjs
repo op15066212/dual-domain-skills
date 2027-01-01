@@ -14,7 +14,8 @@ const ok = (n, c, d) => { if (!c) { console.error("red " + n + (d ? "：" + d : 
 
 // ① 判据只能是 argv 数组，shell 字符串一律拒
 ok("shell 字符串被拒", parseArgv("node check.mjs").ok === false);
-ok("argv 里含元字符被拒", parseArgv('["node","a.mjs","x;rm -rf y"]').ok === false);
+ok("参数按原值传入", runFalsifier(JSON.stringify(["node","-e","const x = 1; process.exit(x > 0 && /a|b/.test('a') ? 0 : 1)"])).kind === "green");
+ok("数组也校验类型", !parseArgv(["node",42]).ok && !parseArgv(["node","a\0"]).ok);
 ok("合法数组通过", parseArgv('["node","-e","0"]').ok === true);
 
 // ② 退出码三态：rc=0 绿、rc≠0 红、跑不起来或超时 inconclusive
@@ -81,5 +82,5 @@ ok("goalcmd.mjs 已删", !fs.existsSync(path.join(BIND, "goalcmd.mjs")));
 ok("check-seam.mjs 已删（它判的结构没有生产者）", !fs.existsSync(path.join(BIND, "check-seam.mjs")));
 
 fs.rmSync(dir, { recursive: true, force: true });
-console.log(fail === 0 ? "PASS loop 三件：argv 3 样本 / 退出码 4 / seam 6 / 不动点 4 / 反向 1 / 死代码 2" : "FAIL " + fail);
+console.log(fail === 0 ? "PASS loop 三件：argv 样本 / 退出码 4 / seam 6 / 不动点 4 / 反向 1 / 死代码 2" : "FAIL " + fail);
 process.exit(fail === 0 ? 0 : 1);

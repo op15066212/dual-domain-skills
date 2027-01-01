@@ -39,6 +39,15 @@ fs.writeFileSync(path.join(dir, "hooks.json"), JSON.stringify({ version: 1, hook
 let caught = null;
 try { await runHooks({ binDir: dir, when: "before-send", ctx: {} }); } catch (e) { caught = e; }
 if (!caught || caught.hookId !== "x") { console.error("red 坏钩子没有抛 HookError：判定形同虚设"); fail++; }
+const {run:sendBody}=await import("./hooks/send.mjs");
+const ctx={workDir:dir,text:"body",target:"fake",requestId:"example",client:{api:async()=>{throw Error("offline")}}};
+const before=fs.readdirSync(dir).sort().join();
+await sendBody(ctx).then(()=>{throw Error("expected failure")},e=>{if(e.message!=="offline")throw e});
+if(fs.readdirSync(dir).sort().join()!==before) throw Error("temporary payload leaked");
+const counter=path.join(dir,"hooks","count.mjs");
+fs.writeFileSync(counter,"export const id='count',when='before-send';let n=0;export async function run(){return {ok:true,detail:String(++n)}}");
+fs.writeFileSync(path.join(dir,"hooks.json"),JSON.stringify({hooks:[{id:"count",when:"before-send",script:"hooks/count.mjs"}]}));
+for(const i of [1,2]) if((await runHooks({binDir:dir,when:"before-send",ctx}))[0].detail!==String(i)) throw Error("module cache missed");
 fs.rmSync(dir, { recursive: true, force: true });
 
 console.log(fail === 0 ? `PASS 钩子表：${reg.hooks.length} 个，顺序与导出一致，坏钩子被抓` : `FAIL ${fail}`);

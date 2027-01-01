@@ -91,13 +91,13 @@ export function loadRegistry(binDir) {
   return reg;
 }
 
-export async function runHooks({ binDir, when, ctx, now = () => new Date().toISOString() }) {
+export async function runHooks({ binDir, when, ctx }) {
   const picked = loadRegistry(binDir).hooks.filter((h) => h.enabled !== false && h.when === when);
   const trace = [];
   for (const h of picked) {
     const script = path.resolve(binDir, h.script);
     if (!fs.existsSync(script)) throw new HookError(h.id, `脚本不存在：${script}`);
-    const mod = await import(pathToFileURL(script).href + `?t=${now()}`);
+    const mod = await import(pathToFileURL(script).href);
     if (typeof mod.run !== "function") throw new HookError(h.id, "没有导出 run(ctx)");
     if (mod.id !== h.id) throw new HookError(h.id, `导出 id 是 ${mod.id}`);
     if (mod.when !== when) throw new HookError(h.id, `导出 when 是 ${mod.when}，注册表是 ${when}`);

@@ -6,15 +6,19 @@ import { spawnSync } from "node:child_process";
 
 // ── 判据：argv 数组，禁 shell 拼接（设计稿原话：falsifier 传给 runSandboxed，零 LLM）
 export function parseArgv(spec) {
-  if (Array.isArray(spec)) return spec.length ? { ok: true, argv: spec } : { ok: false, why: "空数组" };
+  if (Array.isArray(spec)) return validateArgv(spec);
   const t = String(spec ?? "").trim();
   if (!t) return { ok: false, why: "没给判据命令" };
   if (!t.startsWith("[")) return { ok: false, why: "判据必须写成 JSON 数组，禁止 shell 字符串（如 [\"node\",\"check.mjs\"]）" };
   let v;
   try { v = JSON.parse(t); } catch { return { ok: false, why: "JSON 解析失败" }; }
+  return validateArgv(v);
+}
+function validateArgv(v) {
   if (!Array.isArray(v) || !v.length) return { ok: false, why: "不是非空数组" };
   if (!v.every((x) => typeof x === "string")) return { ok: false, why: "数组里有非字符串" };
-  if (v.some((x) => /[;&|><`$]/.test(x))) return { ok: false, why: "argv 里含 shell 元字符：拒绝执行" };
+  if (!v[0].trim() || v.some(x => x.includes("\0")) || /[;&|><`$]/.test(v[0]))
+    return {ok:false,why:"非法程序名或 NUL 参数"};
   return { ok: true, argv: v };
 }
 
