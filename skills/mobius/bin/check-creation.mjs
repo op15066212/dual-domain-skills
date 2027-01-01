@@ -63,7 +63,8 @@ try{
       const book=m.readBook(db), p=book.pairs[0].pending;
       assert.match(p.text.split('\n')[1],/完整主体.*可说域.*显形域.*独立.*实测.*修正.*复验/);
       const guidance=p.text.split('\n')[1];
-      assert.match(guidance,/平等、自主、完整.*没有永久的创造者、修改者、审查者或发布者/);
+      assert.ok(guidance.includes('两个平等、自主、完整的主体，彼此检验，共同创造。'));
+      assert.match(guidance,/没有永久的创造者、修改者、审查者或发布者/);
       assert.match(guidance,/授权覆盖.*当前持票主体负责修改、验证和发布.*完整接管.*不并写.*在途回执.*先查.*不扩权/);
       assert.match(guidance,/事实判断以证据为准.*用户、同伴和自己.*授权和停令/);
       assert.equal(guidance.includes('固定一方发布'),p.n>=4);
