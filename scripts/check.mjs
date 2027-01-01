@@ -16,6 +16,16 @@ const checks = {
   'second-order-cot': 'verify.js'
 };
 assert.deepEqual(readdirSync(root).sort(), Object.keys(checks).sort());
+
+// Standalone skill installs need an absolute link. The README selects the
+// reviewed revision. Check every copy, including the handoff instructions.
+const promptLinks = text => text.match(/https:\/\/github\.com\/op15066212\/dual-domain-agent\/blob\/[^)\s]+/g) ?? [];
+const pins = promptLinks(readFileSync(join(root, '..', 'README.md'), 'utf8'));
+assert.equal(pins.length, 1);
+assert.match(pins[0], /\/blob\/[0-9a-f]{40}\/PROMPT\.md$/);
+for (const path of [...Object.keys(checks).map(name => join(name, 'SKILL.md')), 'mobius/references/creation.md']) {
+  assert.deepEqual(promptLinks(readFileSync(join(root, path), 'utf8')), pins, path);
+}
 const home = mkdtempSync(join(tmpdir(), 'skills-test-'));
 try {
   const env = {HOME:home, USERPROFILE:home, APPDATA:home, LOCALAPPDATA:home, TMP:home, TEMP:home, TMPDIR:home};
