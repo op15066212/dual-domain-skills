@@ -114,21 +114,7 @@ function makeAF({ nodes, edges }) {
     }
     return out;
   };
-  const conflictFree = (S) => {
-    for (const a of S) for (const b of S) if (attacks(a, b)) return false;
-    return true;
-  };
-  const admissible = (S) => {
-    if (!conflictFree(S)) return false;
-    for (const a of S) if (!attackers.get(a).every((b) => attackedBySet(b, S))) return false;
-    return true;
-  };
-  const isStable = (S) => {
-    if (!conflictFree(S)) return false;
-    for (const x of nodes) if (!S.has(x) && !attackedBySet(x, S)) return false;
-    return true;
-  };
-  return { nodes, attackedBySet, charFn, conflictFree, admissible, isStable };
+  return { nodes, attackedBySet, charFn, attacks };
 }
 
 /** grounded = charFn 从 ∅ 迭代得到的最小不动点；单调 ⇒ 集合只增不减，最多 |A| 步收敛 */
@@ -142,15 +128,38 @@ function groundedExtension(af) {
   throw new Error("grounded 未在 |A| 步内收敛：F 单调，这一定是实现错误");
 }
 
-/** 全部子集（|A| ≤ ENUM_LIMIT） */
-function allSubsets(nodes) {
-  const out = [];
-  for (let mask = 0; mask < 1 << nodes.length; mask++) {
-    const S = new Set();
-    for (let i = 0; i < nodes.length; i++) if (mask & (1 << i)) S.add(nodes[i]);
-    out.push(S);
+// Masks are bounded by ENUM_LIMIT. Larger masks precede all their subsets.
+function enumerate({ nodes, attacks }) {
+  const n = nodes.length, size = 1 << n;
+  const incoming = new Uint32Array(n), outgoing = new Uint32Array(n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    if (attacks(nodes[i], nodes[j])) {
+      outgoing[i] |= 1 << j;
+      incoming[j] |= 1 << i;
+    }
   }
-  return out;
+  const covered = new Uint8Array(size);
+  const stable = [], preferred = [];
+  for (let mask = size - 1; mask >= 0; mask--) {
+    let targets = 0, threats = 0;
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) {
+      targets |= outgoing[i];
+      threats |= incoming[i];
+    }
+    const free = !(mask & targets);
+    const maximal = free && !(threats & ~targets) && !covered[mask];
+    const total = free && (targets | mask) === size - 1;
+    if (maximal || total) {
+      const members = nodes.filter((_, i) => mask & (1 << i));
+      if (maximal) preferred.push(members);
+      if (total) stable.push(members);
+    }
+    // Propagate even through inadmissible intermediate subsets.
+    if (maximal || covered[mask]) {
+      for (let bits = mask; bits; bits &= bits - 1) covered[mask ^ (bits & -bits)] = 1;
+    }
+  }
+  return { stable: sortSolutions(stable), preferred: sortSolutions(preferred) };
 }
 
 const asSortedList = (S) => [...S].sort(cmp);
@@ -187,17 +196,10 @@ function solve(spec) {
     };
   }
 
-  const subsets = allSubsets(nodes);
-  const stable = sortSolutions(subsets.filter(af.isStable).map(asSortedList));
-
-  const admissibleSets = subsets.filter(af.admissible);
-  const preferred = sortSolutions(
-    admissibleSets
-      .filter((S) => !admissibleSets.some((T) => T.size > S.size && [...S].every((x) => T.has(x))))
-      .map(asSortedList),
-  );
-
-  const settled = stable.length === 0 ? "no-consensus" : grounded.size > 0 ? "agreed" : "contested";
+  const { stable, preferred } = enumerate(af);
+  const settled = stable.length === 0 ? "no-consensus"
+    : grounded.size === 0 ? "contested"
+    : undecided.length || stable.length > 1 ? "partial-consensus" : "agreed";
   // 有边被丢弃时图已不是作者画的那张：报 instruction-only，先补出处再重跑
   const verdict = witness.missing.length > 0 ? "instruction-only" : settled;
   return { grounded: groundedList, stable, preferred, undecided, verdict, witness };

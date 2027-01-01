@@ -63,7 +63,7 @@ D := 有 ≥2 个互相冲突的主张，且能说出「谁反驳谁」前两条
 ## 3 存在性
 
 - **grounded 恒存在**：特征函数 `F(S) = { a | a 的每个攻击者都被 S 攻击 }` 在有限幂集上单调（S ⊆ T ⇒ F(S) ⊆ F(T)），由 Knaster–Tarski，从 ∅ 迭代必得最小不动点，代价多项式。
-- **preferred 恒存在至少一个**（任一极大 admissible 集），但枚举是 2^|A|。
+- **preferred 恒存在至少一个**（任一极大 admissible 集），按位掩码从大到小枚举，向子集传播覆盖标志。筛选时间 O(n·2^n)，辅助空间 O(2^n)，不含输出排序。
 - **stable 不一定存在**：自攻击单点、三点环、`a↔b` 且两点各自带自攻击，都无稳定解；这时 `stable` 是 `[]`，落 no-consensus。自攻击只加在一点时不算：`a↔b` 加 `a→a` 仍有稳定解 `[[b]]`，落 contested。
   **多解不是无解**：`a↔b` 有两个稳定解，落 contested。
 - **undecided 恒有定义**（可以为空集）。
@@ -88,14 +88,15 @@ undecided     := A \ (grounded ∪ { b | 某个 s∈grounded 攻击 b })
 
 枚举上限：`|A| ≤ 12` 枚举全部 `2^|A|` 个子集求 stable 与 preferred；超过 12 只算 grounded，两者报 `"skipped"`、verdict 报 `undetermined`，有边被丢弃时改报 `instruction-only`。算不了就说不猜，不报错退出。
 
-字段与 verdict（`agreed` 只表示有共识基底，不表示唯一解：多解分歧看 `stable` 与 `undecided`；下表从上到下取第一个成立的）：
+字段与 verdict（按下表取首个成立的条件）。旧版将部分共识也标为 agreed，调用方请同时处理新增的 partial-consensus。
 
 | verdict | 条件 |
 | --- | --- |
 | `empty` | 无节点 |
 | `instruction-only` | `witness.missing` 非空：有边因缺 `why` 被丢弃，这张图不是作者画的那张 |
 | `undetermined` | `\|A\| > 12`，stable 未枚举（`"skipped"` 不是空列表，别按 agreed 读） |
-| `agreed` | `\|A\| ≤ 12`，grounded 非空且 stable 非空 |
+| `agreed` | `\|A\| ≤ 12`，grounded 非空、stable 唯一且 undecided 为空 |
+| `partial-consensus` | grounded 和 stable 非空，但仍有未决点或多个稳定解 |
 | `contested` | grounded 空、stable 非空 |
 | `no-consensus` | stable 为空列表（一个稳定解都没有） |
 

@@ -189,7 +189,7 @@ check(
 );
 check("有「边界」小节", /^## \d+ 边界/m.test(MD));
 check("边界写明只处理「谁反驳谁」的分歧", /能说出谁反驳谁/.test(MD) && /说不出反驳关系/.test(MD));
-for (const v of ["agreed", "contested", "no-consensus", "empty", "undetermined"]) {
+for (const v of ["agreed", "partial-consensus", "contested", "no-consensus", "empty", "undetermined"]) {
   check("verdict 取值 " + v + " 在 SKILL.md 里", MD.includes("`" + v + "`"));
 }
 check("写明 IN / OUT / UNDEC 三分", /IN/.test(MD) && /OUT/.test(MD) && /UNDEC/.test(MD));
@@ -246,12 +246,28 @@ check("用例7 a↔b + c→c → no-consensus / stable=[]",
   same(noStable, { grounded: [], stable: [], preferred: [["a"], ["b"]], undecided: ["a", "b", "c"], verdict: "no-consensus" }),
   show(noStable));
 
-// 用例 9（负向）：三点环 —— 没有非空 admissible 集，唯一 admissible 是 ∅ ⇒ 无稳定解、无 preferred 解
+// 用例 9（负向）：三点环 —— 没有非空 admissible 集，唯一 admissible 是 ∅ ⇒ 无稳定解、唯一 preferred 解是空集
 const cycle3 = solve({ nodes: ["a", "b", "c"], attacks: [["a", "b"], ["b", "c"], ["c", "a"]] });
 check("用例9 三点环 → no-consensus / preferred=[[]]",
   same(cycle3, { grounded: [], stable: [], preferred: [[]], undecided: ["a", "b", "c"], verdict: "no-consensus" }),
   show(cycle3));
 
+// Independent finite oracle, including self attacks and disconnected graphs.
+const vertices = ["a","b","c"];
+const subsets = [[]];
+for (const v of vertices) subsets.push(...subsets.map(s => [...s,v]));
+const edges = vertices.flatMap(a => vertices.map(b => [a,b]));
+const canon = sets => sets.map(x => x.join("")).sort().join("|") + ":" + sets.length;
+for (let mask = 0; mask < 512; mask++) {
+  const attacks = edges.filter((_,i) => mask & (1 << i));
+  const actual = solve({nodes:vertices, attacks});
+  const hits = (s,x) => attacks.some(([a,b]) => s.includes(a) && b === x);
+  const free = subsets.filter(s => !s.some(x => hits(s,x)));
+  const stable = free.filter(s => vertices.every(x => s.includes(x) || hits(s,x)));
+  const adm = free.filter(s => attacks.every(([a,b]) => !s.includes(b) || hits(s,a)));
+  const pref = adm.filter(s => !adm.some(t => t.length > s.length && s.every(x => t.includes(x))));
+  if (canon(actual.stable) !== canon(stable) || canon(actual.preferred) !== canon(pref)) throw Error("graph "+mask);
+}
 // 用例 8：13 节点链超枚举预算 —— 只报 grounded，其余明说算不了
 const big = { nodes: Array.from({ length: 13 }, (_, i) => "n" + i), attacks: Array.from({ length: 12 }, (_, i) => ["n" + i, "n" + (i + 1)]) };
 const bigOut = solve(big);
@@ -265,7 +281,7 @@ const withBridge = { nodes: ["P1", "P2", "P3"], attacks: [["P1", "P2"], ["P2", "
 const gNoBridge = solve(noBridge);
 const gBridge = solve(withBridge);
 check("用例10 P1↔P2 + P3（无边）→ grounded=[P3]",
-  same(gNoBridge, { grounded: ["P3"], stable: [["P1", "P3"], ["P2", "P3"]], preferred: [["P1", "P3"], ["P2", "P3"]], undecided: ["P1", "P2"], verdict: "agreed" }),
+  same(gNoBridge, { grounded: ["P3"], stable: [["P1", "P3"], ["P2", "P3"]], preferred: [["P1", "P3"], ["P2", "P3"]], undecided: ["P1", "P2"], verdict: "partial-consensus" }),
   show(gNoBridge));
 check("用例10 加边 P3→P2 → grounded=[P1,P3]",
   same(gBridge, { grounded: ["P1", "P3"], stable: [["P1", "P3"]], preferred: [["P1", "P3"]], undecided: [], verdict: "agreed" }),
@@ -357,7 +373,7 @@ check("§0 输出类型含 witness", /输出 := \{ grounded, stable, preferred, 
 check("§1 输出字段清单含 witness", /字段[\s\S]{0,120}witness/.test(sectionText(MD, 1)));
 check("§4 verdict 表收录 instruction-only", /\| `instruction-only` \|/.test(MD));
 // 表格写了「从上到下取第一个」：顺序必须与实现的分支顺序一致，否则读者按表算错
-const order = ["empty", "instruction-only", "undetermined", "agreed", "contested", "no-consensus"].map((v) => MD.indexOf("| `" + v + "` |"));
+const order = ["empty", "instruction-only", "undetermined", "agreed", "partial-consensus", "contested", "no-consensus"].map((v) => MD.indexOf("| `" + v + "` |"));
 check("§4 表格顺序 = 实现优先级（undetermined 排在 agreed 之前）",
   order.every((p) => p > 0) && order.every((p, i) => i === 0 || p > order[i - 1]), JSON.stringify(order));
 
