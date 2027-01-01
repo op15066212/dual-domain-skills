@@ -89,7 +89,7 @@ const R2 = (t) => { const bad = rawUnits2(t).filter((p) => len(p.replace(/\s/g, 
 // 代码块里的中文也算正文长度：2026-11-14 独立会话实测，把 600 字过程记录塞进
 // ```text 块后，strip 先删掉整块，R2/R3/R4/R7/R8 全看不到，判 8/8 全绿。
 // 长度用原文算，逐段判据仍用 strip 后的正文（代码块里不做逐段判）。
-const rawLen = (t) => len(t.replace(/^---\n[\s\S]*?\n---\n/, "").replace(/\s/g, ""));
+const rawLen = (t) => len(noFront(t).replace(/\s/g, ""));
 const R3 = (t) => {
   const body = strip(t);
   if (rawLen(t) <= 300) return { ok: true, why: "" };
@@ -390,6 +390,11 @@ if (files.length) {
 }
 
 let pass = 0, fail = 0;
+for (const eol of ["\n", "\r\n"]) {
+  const header = ["---", "title: " + "题".repeat(400), "---", ""].join(eol);
+  if (!R3(header + "字".repeat(300)).ok || R3(header + "字".repeat(301)).ok)
+    throw Error("R3 frontmatter boundary " + JSON.stringify(eol));
+}
 for (const [name, text] of [["短样例", SHORT], ["长样例", LONG], ["同义词解释", SYNEXPLAIN], ["缩写前置解释", ABBR_FIRST], ["编号引用", SECTION_REF]]) {
   const ok = report(text, name, "answer");
   console.log((ok ? "[ok]   " : "[FAIL] ") + "正向 · " + name);
