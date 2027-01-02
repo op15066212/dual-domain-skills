@@ -396,6 +396,7 @@ try{
     const pass=kind==='work' && n===2;
     const params=pass?['force-rotate',cid,ticket]:cmd;
     const results=await Promise.all([call(who,params,'交换'),call(who,params,'重复')]);
+    assert.equal(bodies.length,n+1,JSON.stringify({kind,turn:n+1,results}));
     const hint=bodies[n].split('\n')[1];
     assert.ok(hint,JSON.stringify(results));
     if(kind==='work'){

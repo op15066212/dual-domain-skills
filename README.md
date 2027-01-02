@@ -1,6 +1,6 @@
 # 双域协同技能集
 
-七个可以分别使用的中文 Agent Skills，配合[双域协同 2.0](https://github.com/op15066212/dual-domain-agent/blob/3d5def4e7419ffce93b8442d2627de9ff2180a73/PROMPT.md)。从一个能区分两种解释的问题开始，保留可以复查的证据。
+七个可以分别使用的中文 Agent Skills，配合[双域协同 2.0](https://github.com/op15066212/dual-domain-agent/blob/f8cc6d22ef7fc8a8f59d7adcaf7da4ce6267c99e/PROMPT.md)。从一个能区分两种解释的问题开始，保留可以复查的证据。
 
 七个技能共用上方链接选定的提示词版本。更新时核对原件，同步独立技能和交接说明中的链接，再运行 `npm test` 检查版本是否一致。
 
